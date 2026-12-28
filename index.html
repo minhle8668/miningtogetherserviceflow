@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiningTogether luồng dữ liệu</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;--bg:#efe8dc;--panel:#fbf7f0;--card:#fff;--ink:#2a2420;--mute:#76695d;--line:#2a2420;--soft:#d9cebd;--dot:rgba(42,36,32,.08);--hi:#f2c14e;--req:#e8875f;--res:#3fa7d6;--bank:#e0a72e;--push:#d9487e;--asset:#8a8299;--err:#d64545;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--sans:"Be Vietnam Pro",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);overflow-x:clip}
+@media (min-width:781px){body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}.app{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}.app>*{max-height:100%;min-height:0}.mid{display:flex;flex-direction:column;overflow:hidden}.stage{flex:1;min-height:0}.wrap{height:100%}svg#scene{height:100%!important;min-width:0!important}}
+@media (min-width:781px) and (max-width:1240px){body{height:auto;overflow:visible}.app{grid-template-rows:calc(100dvh - var(--th,52px) - 28px) auto}}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--res);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:16px;padding:6px max(2vw,16px);border-bottom:2px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:800 17px/1.15 var(--mono)}
+.logo small{display:block;font:400 11.5px/1.3 var(--mono);color:var(--mute)}
+.top .sp{flex:1}
+.keys{font:400 12.5px var(--mono);color:var(--mute)}
+kbd{font:600 11.5px var(--mono);border:1.5px solid var(--soft);border-radius:5px;padding:1px 5px;background:var(--card)}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr) 340px;gap:12px;padding:12px max(1.4vw,12px);align-items:stretch}
+.box{background:var(--panel);border:2px solid var(--line);border-radius:14px}
+</style>
+<header class="top">
+  <div class="logo">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 3 31 10 17 17 3 10Z" fill="#f2c14e" stroke="#2a2420" stroke-width="2" stroke-linejoin="round"/><path d="M3 10v12l14 8V17Z" fill="#dba548" stroke="#2a2420" stroke-width="2" stroke-linejoin="round"/><path d="M31 10v12l-14 8V17Z" fill="#bf8a32" stroke="#2a2420" stroke-width="2" stroke-linejoin="round"/></svg>
+    <div>MiningTogether · Luồng dữ liệu<small>22 luồng · 120 bước · từ điện thoại tới ngân hàng</small></div>
+  </div>
+  <div class="sp"></div>
+  <div class="keys">rê chuột vào khối để xem vai trò · <kbd>←</kbd> <kbd>→</kbd> bước · <kbd>R</kbd> phát lại · <kbd>Space</kbd> tạm dừng</div>
+</header>
+
+<main class="app">
+<style>
+.side{padding:14px;overflow:auto}
+.side h2{margin:0 0 6px;font:800 14px var(--mono);display:flex;justify-content:space-between}
+.side h2 span{font-weight:400;color:var(--mute)}
+.prog{height:10px;border:2px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card);margin-bottom:10px}
+.prog div{height:100%;background:#8fd0ea;width:0;transition:width .4s}
+.grp{border-top:1.5px dashed var(--soft);padding:6px 0}
+.grp summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font:800 12.5px var(--mono);padding:6px 4px;min-height:36px}
+.grp summary::-webkit-details-marker{display:none}
+.grp summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(-45deg);margin-right:8px;transition:transform .2s}
+.grp[open] summary::before{transform:rotate(45deg)}
+.grp summary b{flex:1}
+.grp summary span{font-weight:400;color:var(--mute)}
+.grp ul{list-style:none;margin:0;padding:0 0 4px 16px;display:flex;flex-direction:column;gap:2px}
+.grp button{width:100%;text-align:left;border:2px solid transparent;background:none;border-radius:9px;padding:6px 9px;display:flex;justify-content:space-between;gap:8px;font:600 13px/1.35 var(--mono);min-height:38px;align-items:center}
+.grp button:hover{background:var(--card)}
+.grp button small{font:400 11.5px var(--mono);color:var(--mute);flex:none}
+.grp button.full small{color:#2f7d9e}
+.grp button[aria-current=true]{background:var(--hi);border-color:var(--line);box-shadow:3px 3px 0 var(--line)}
+.grp button[aria-current=true] small{color:#5a4a2a}
+.side p{margin:8px 0 0;font:400 12px/1.5 var(--mono);color:var(--mute)}
+</style>
+<aside class="side box" aria-label="Các luồng">
+  <h2>Các luồng <span id="pcount"></span></h2>
+  <div class="prog"><div id="pbar"></div></div>
+  <div id="groups"></div>
+  <p>Số liệu trong từng bước là ví dụ minh họa, lấy theo cấu hình bản demo.</p>
+</aside>
+
+<style>
+.mid{min-width:0}
+.head{padding:8px 14px 0;display:flex;gap:10px;align-items:center;flex:none}
+.hl{flex:1;display:flex;align-items:baseline;gap:10px;min-width:0}
+.crumb{font:400 11.5px var(--mono);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head h1{margin:0;font:800 19px/1.25 var(--mono);white-space:nowrap}
+#fsum{flex:1 1 280px;margin:0;color:var(--mute);font-size:12.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;gap:6px;flex:none}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 14px 0;flex:none}
+.kpis{display:flex;gap:6px;flex-wrap:wrap}
+.kpi{border:1.5px solid var(--line);border-radius:8px;background:var(--card);padding:2px 9px;display:flex;gap:7px;align-items:baseline}
+.kpi span{font:600 10.5px var(--mono);color:var(--mute)}
+.kpi b{font:800 13px var(--mono)}
+.kpi.ch{background:#fff4d6;border-color:#c4561f}
+.kpi.ch b{color:#c4561f}
+.btn{border:2px solid var(--line);border-radius:10px;background:var(--card);padding:4px 10px;font:600 12px var(--mono);display:inline-flex;align-items:center;gap:6px;min-height:34px;white-space:nowrap}
+.btn:hover{box-shadow:3px 3px 0 var(--line);transform:translate(-1px,-1px)}
+.btn.pri{background:var(--hi)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.stage{position:relative;padding:4px 6px 0}
+.wrap{overflow-x:auto;border-radius:12px;background-image:radial-gradient(var(--dot) 1.3px,transparent 1.4px);background-size:18px 18px}
+svg#scene{display:block;width:100%;min-width:640px;height:auto;margin:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:400 12px var(--mono);color:var(--mute);padding:4px 16px 8px;flex:none}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:50%;border:2px solid var(--line);display:inline-block}
+.track{display:flex;position:relative;overflow-x:auto;flex:none;padding:6px 10px 4px;margin:6px 0 0;border-top:1.5px dashed var(--soft);border-bottom:1.5px dashed var(--soft)}
+.track button{flex:1 0 78px;background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:1px;position:relative;min-height:40px}
+.track button::before{content:"";position:absolute;top:12px;left:-50%;width:100%;height:2px;background:var(--soft);z-index:0}
+.track button:first-child::before{display:none}
+.track button.done::before,.track button[aria-current=true]::before{background:var(--line)}
+.track b{position:relative;z-index:1;width:23px;height:23px;border-radius:50%;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;font:800 11px var(--mono)}
+.track span{font:400 11px/1.25 var(--mono);color:var(--mute);text-align:center}
+.track .done b{background:#bfe6f5}
+.track [aria-current=true] b{background:var(--hi);box-shadow:2px 2px 0 var(--line)}
+.track [aria-current=true] span{color:var(--ink);font-weight:800}
+#tip{position:absolute;z-index:5;max-width:290px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:4px 4px 0 var(--line);font-size:13.5px;pointer-events:none}
+#tip b{font:800 13.5px var(--mono);display:block}
+#tip small{display:block;color:var(--mute);margin-top:4px;font:400 12px var(--mono)}
+</style>
+<section class="mid box">
+  <div class="head">
+    <div class="hl"><h1 id="ftitle"></h1><span class="crumb" id="crumb"></span></div>
+    <div class="ctl">
+      <button class="btn" id="replay" title="Phát lại (R)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Phát lại</button>
+      <button class="btn" id="pause" title="Tạm dừng (Space)"></button>
+      <button class="btn" id="speed" title="Đổi tốc độ chuyển động"></button>
+    </div>
+  </div>
+  <div class="bar"><p id="fsum"></p><div class="kpis" id="kpis"></div></div>
+  <div class="track" id="track"></div>
+  <div class="stage">
+    <div class="wrap"><svg id="scene" viewBox="0 0 1200 766" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sơ đồ các thành phần và gói dữ liệu đang chạy"></svg></div>
+    <div id="tip" role="tooltip" hidden></div>
+  </div>
+  <div class="legend" id="legend"></div>
+</section>
+
+<style>
+.right{padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.right.fade>*{animation:fin .5s ease both}@keyframes fin{from{opacity:0;transform:translateY(5px)}}
+.bc{display:flex;justify-content:space-between;align-items:center;font:800 12.5px var(--mono)}
+.tag{border:2px solid var(--line);border-radius:20px;padding:2px 10px;font:800 11.5px var(--mono);background:var(--card)}
+.right h2{margin:0;font:800 19px/1.25 var(--mono)}
+.right .body p{margin:0 0 8px}
+.right h3{margin:0;font:800 12px var(--mono);color:var(--mute)}
+ol.seq{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;counter-reset:s}
+ol.seq li{counter-increment:s;display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:start;padding:5px 8px;border-radius:8px;border:1.5px solid transparent;font-size:13.5px;line-height:1.45;transition:background .2s}
+ol.seq li::before{content:counter(s);width:22px;height:22px;border-radius:50%;border:2px solid var(--c,var(--line));display:grid;place-items:center;font:800 11px var(--mono);background:var(--card)}
+ol.seq li b{font:600 12.5px var(--mono)}
+ol.seq li.now{background:#fff4d6;border-color:var(--c,var(--line))}
+ol.seq li.done::before{background:var(--c,var(--line));color:#fff}
+.code{position:relative;margin-top:6px}
+.code pre{margin:0;background:#2a2420;color:#f3e9da;border-radius:10px;padding:14px 12px 12px;font:400 12px/1.55 var(--mono);max-height:230px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.code .k{color:#8fd0ea}.code .s{color:#f2c14e}.code .n{color:#f5a77f}
+.code em{position:absolute;top:-10px;left:10px;background:var(--hi);border:2px solid var(--line);border-radius:6px;padding:0 7px;font:800 11px/1.5 var(--mono);font-style:normal}
+.note{border:2px solid #e0a72e;background:#fdf3dc;border-radius:10px;padding:10px 12px;font-size:14px}
+.note b{display:block;font:800 12px var(--mono);margin-bottom:2px}
+.next{border:2px dashed var(--soft);border-radius:10px;padding:8px 12px;font-size:13.5px;color:var(--mute)}
+.next b{font:800 12px var(--mono);color:var(--ink);display:block}
+.nav{display:flex;gap:8px}
+.nav .btn{flex:1;justify-content:center;white-space:normal;text-align:center}
+@media (max-width:1240px){.app{grid-template-columns:230px minmax(0,1fr)}.right{grid-column:1/-1;max-height:none!important}}
+@media (max-width:780px){.app{grid-template-columns:minmax(0,1fr)}.keys{display:none}.head{flex-wrap:wrap}.hl{flex-wrap:wrap}#fsum{white-space:normal}}
+</style>
+<aside class="right box" aria-live="polite">
+  <div class="bc"><span id="bstep"></span><span class="tag" id="btag"></span></div>
+  <h2 id="stitle"></h2>
+  <div class="body" id="sbody"></div>
+  <h3 id="seqh">Diễn biến</h3>
+  <ol class="seq" id="seq"></ol>
+  <div class="code" id="scode"></div>
+  <div class="note" id="snote"></div>
+  <div class="next" id="snext"></div>
+  <div class="nav"><button class="btn" id="prev">← Quay lại</button><button class="btn pri" id="nextb">Tiếp →</button></div>
+</aside>
+</main>
+
+<style>
+.zone rect{fill:rgba(255,253,248,.6);stroke:var(--soft);stroke-width:2;stroke-dasharray:7 6}
+.zone text{font:800 15px var(--mono);fill:var(--mute)}
+.e{fill:none;stroke:var(--line);stroke-width:1.6;opacity:0;stroke-linejoin:round;transition:opacity .7s}
+.e.flow{opacity:.14;stroke-dasharray:3 7}
+.e.live{opacity:.85;stroke-width:2.4;stroke-dasharray:8 7;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-15}}
+.node{cursor:pointer;transition:opacity .7s}
+.node.dim{opacity:.25}
+.node.dim .sub{opacity:0}
+.node .bob{transform-box:fill-box;transform-origin:50% 100%}
+.node.hit .bob{animation:hit .45s ease-out}
+@keyframes hit{30%{transform:translateY(-6px)}60%{transform:translateY(1px)}}
+.node.on .halo{opacity:1}
+.halo{opacity:0;fill:none;stroke:var(--hi);stroke-width:6;transition:opacity .7s}
+.pill rect{fill:var(--card);stroke:var(--line);stroke-width:2}
+.pill text{font:800 15px var(--mono);fill:var(--ink)}
+.sub{font:400 13px var(--mono);fill:var(--mute);transition:opacity .3s}
+.pk text{font:600 14px var(--mono);fill:#2a2420}
+.fx{font:800 15px var(--mono);fill:#c4561f;paint-order:stroke;stroke:#fffaf0;stroke-width:6px}
+</style>
+<script>
+{
+const N={
+ cdn:{x:126,y:76,k:'b',c:['#ddd7ea','#bdb5d2','#a198b9'],ic:'globe',n:'CDN',s:'đồ họa, code, cấu hình',r:'Phát file tĩnh gần người chơi: engine, code, mô hình 3D, ảnh. Tên file có mã băm nên cache được rất lâu.',h:'Nhóm A (đồ họa, code)'},
+ bankapp:{x:126,y:286,k:'b',c:['#c3dcf4','#9cc3ea','#7caad9'],ic:'phone',n:'App ngân hàng',s:'đăng nhập, giao dịch thật',r:'Ứng dụng của ngân hàng. Mở game trong webview, truyền mã đăng nhập ngắn hạn, và tự thực hiện giao dịch thật.',h:'Tài khoản, số dư, giao dịch (game không thấy)'},
+ game:{x:126,y:462,k:'b',c:['#f8da8c','#efc063','#d9a548'],ic:'pad',n:'Game (client)',s:'webview · PlayCanvas',r:'Chỉ hiển thị và gửi ý định của người chơi (tôi đập khối X). Không tự tính điểm hay quà.',h:'Bản sao trạng thái để hiển thị; mức đồ họa; vị trí nhân vật'},
+ crowd:{x:126,y:640,k:'crowd',n:'Người chơi khác',s:'cùng server',r:'Những người đang online cùng lúc. Cùng thấy Mạch Vàng, dòng LIVE và bảng xếp hạng.',h:'Bản sao giống người chơi chính'},
+ sch:{x:370,y:90,k:'b',c:['#ece0cc','#d8c6aa','#c2ad8d'],ic:'clock',n:'Bộ lập lịch',s:'sự kiện, reset ngày',r:'Mở và đóng sự kiện chung, reset ngày lúc 0h, chốt xếp hạng tuần, mở thẻ mùa.',h:'Lịch sự kiện (trong cấu hình)'},
+ evt:{x:800,y:90,k:'b',c:['#fad8ad','#f1ba80','#dc9d61'],ic:'inbox',n:'Bộ nhận sự kiện',s:'giao dịch từ ngân hàng',r:'Nhận sự kiện giao dịch do server ngân hàng gửi sang, kiểm tra chữ ký, chống trùng, rồi chuyển cho Game service cộng thưởng.',h:'Nhóm E, chiều vào'},
+ api:{x:585,y:222,k:'b',c:['#c3e7f6','#93d1ea','#6fb9d8'],ic:'server',n:'Game service',s:'API REST · luật chơi',r:'Nhận mọi hành động của người chơi, áp luật chơi theo cấu hình, quay kết quả ngẫu nhiên, ghi số dư và sổ cái.',h:'Nhóm B (cấu hình), nhóm C (trạng thái người chơi)'},
+ rt:{x:370,y:352,k:'b',c:['#f8cbde','#efa5c3','#db87a8'],ic:'zap',n:'Cổng realtime',s:'WebSocket',r:'Giữ kết nối mở với từng người chơi để đẩy thay đổi xuống ngay: Mạch Vàng, LIVE, xếp hạng, thưởng giao dịch.',h:'Nhóm D (dữ liệu dùng chung)'},
+ rwd:{x:800,y:352,k:'b',c:['#fbe4a3','#f3cd6d','#ddb04c'],ic:'gift',n:'Dịch vụ phần thưởng',s:'Đá Quà, ngân sách, chi trả',r:'Quay quà Đá Quà bằng bảng tỉ lệ chỉ server biết, giữ ngân sách quà theo ngày, gửi lệnh chi trả sang ngân hàng.',h:'Bảng tỉ lệ (chỉ server), Ví quà, lệnh chi'},
+ pg:{x:440,y:610,k:'c',c:['#d2cbeb','#b3a9da','#978cc4'],ic:'db',n:'DB',s:'dữ liệu lâu dài',r:'Nơi giữ bản gốc lâu dài: người chơi, số dư, sổ cái từng thay đổi, Đá Quà, ví, lệnh chi trả.',h:'Trạng thái người chơi, sổ cái, ví'},
+ redis:{x:585,y:610,k:'c',c:['#f7c0b1','#ee9f8a','#d9826d'],ic:'layers',n:'Redis',s:'dữ liệu nóng',r:'Bộ nhớ nhanh cho thứ đổi từng giây: máu Mạch Vàng, xếp hạng tuần, cờ Giờ Vàng, mã sự kiện đã xử lý, ngân sách quà.',h:'Sự kiện chung, xếp hạng, chống trùng'},
+ ana:{x:730,y:610,k:'c',c:['#d6e6cc','#b8d4a8','#9cbd8a'],ic:'chart',n:'Kho phân tích',s:'đo lường',r:'Nhận sự kiện hành vi để đo trong đợt test toàn công ty. Không ảnh hưởng điểm hay quà.',h:'Telemetry: session_start, block_break…'},
+ sso:{x:1060,y:90,k:'b',c:['#c9def0','#a3c6e4','#82acd2'],ic:'lock',n:'Đăng nhập',s:'SSO ngân hàng',r:'Xác nhận mã đăng nhập app gửi sang là thật và trả mã khách hàng đã ẩn danh.',h:'Danh tính khách hàng'},
+ core:{x:1060,y:380,k:'b',c:['#c3d9ee','#9bc0e3','#7ba6cf'],ic:'bank',n:'Core giao dịch',s:'chuyển khoản, hóa đơn…',r:'Hệ thống giao dịch thật của ngân hàng. Khi giao dịch thành công, phát sự kiện sang server game.',h:'Giao dịch, số dư (game không thấy)'},
+ pay:{x:1060,y:630,k:'b',c:['#c4e2e2','#9ccbcb','#7cb2b2'],ic:'wallet',n:'Hoàn tiền · voucher',s:'chi trả quà thật',r:'Nhận lệnh chi từ Dịch vụ phần thưởng, chi hoàn tiền hoặc phát voucher vào tài khoản người chơi.',h:'Nhóm E, chiều ra'}
+};
+
+const ZONES=[[16,16,220,184,'Internet'],[16,212,220,542,'Điện thoại người chơi'],[256,16,660,466,'Server game'],[256,496,660,258,'Lưu trữ'],[936,16,248,738,'Ngân hàng']];
+const VIA={'bankapp|core':[[246,302],[246,489],[926,489],[926,396]]};
+const T={req:['Yêu cầu','#e8875f'],res:['Phản hồi','#3fa7d6'],bank:['Giao dịch, chi trả','#e0a72e'],push:['Đẩy realtime','#d9487e'],asset:['File tĩnh','#8a8299'],err:['Lỗi, từ chối','#d64545']};
+const I={
+ globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+ phone:'<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3M9 7h6M9 10.5h6"/>',
+ pad:'<rect x="2.5" y="7" width="19" height="11" rx="4.5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+ inbox:'<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/>',
+ server:'<rect x="4" y="3.5" width="16" height="7" rx="2"/><rect x="4" y="13.5" width="16" height="7" rx="2"/><path d="M8 7h.01M8 17h.01M12 7h4M12 17h4"/>',
+ zap:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+ gift:'<rect x="3" y="8" width="18" height="4.5" rx="1"/><path d="M5 12.5V21h14v-8.5M12 8v13M12 8C10 3.5 6 4 6.5 6.5S12 8 12 8s4.5 1 5.5-1.5S14 3.5 12 8"/>',
+ db:'<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+ layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5M3 17l9 5 9-5"/>',
+ chart:'<path d="M4 20V11M10 20V5M16 20v-7M2 20.5h20"/>',
+ lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11M12 15v2"/>',
+ bank:'<path d="M3 10 12 4l9 6zM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18"/>',
+ wallet:'<rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M16 15h.01M7 6l8-3 2 3"/>'
+};
+
+const GROUPS=['Nền tảng','Vòng chơi','Kinh tế & sưu tập','Ngân hàng','Xã hội & sự kiện','Định kỳ & vận hành'];
+const FLOWS=[
+// ================= NỀN TẢNG =================
+{g:0,id:'tong-quan',n:'Bản đồ hệ thống',sum:'Ai tham gia, giữ gì',d:'Trước khi đi từng luồng: các thành phần, năm nhóm dữ liệu, và vì sao mọi con số có giá trị phải nằm trên server.',kpi:[['Thành phần','14'],['Vùng','3'],['Nhóm dữ liệu','A–E'],['Ai quyết điểm','Server']],steps:[
+ {n:'Ba vùng',tag:'Tổng quan',t:'Ba vùng, một nguyên tắc',d:['Điện thoại chỉ hiển thị và gửi ý định. Server game quyết mọi con số. Ngân hàng giữ tiền và giao dịch thật; game không bao giờ thấy số tài khoản hay số dư.','Rê chuột hoặc chạm vào từng khối để xem nó làm gì và giữ dữ liệu gì.'],all:1,pk:[['game','api','req','tôi đập khối X',0],['api','game','res','+10 sao',1300]],code:'// Game gửi ý định, không gửi kết quả\n{ "type": "mine.break", "spotId": "f1-s07", "swings": 3 }\n// Server trả kết quả do nó tự tính\n{ "stars": 10, "xp": 5, "stamina": 27 }',note:['Vì sao','Bản demo lưu hết trên máy (localStorage), người chơi tự sửa được sao và ví quà. Bản thật đảo ngược: server giữ bản gốc.']},
+ {n:'5 nhóm dữ liệu',tag:'Tổng quan',t:'Năm nhóm dữ liệu, năm cách đi',d:['A. Đồ họa, code: tĩnh, qua CDN. B. Cấu hình: tĩnh theo phiên bản. C. Trạng thái người chơi: động, qua API. D. Dữ liệu dùng chung: động, đẩy qua WebSocket. E. Ngân hàng: server ngân hàng gửi thẳng sang server game.'],all:1,pk:[['cdn','game','asset','A · đồ họa, code',0],['api','game','res','B · cấu hình',500],['game','api','req','C · lệnh',1000],['rt','game','push','D · sự kiện chung',1500],['core','evt','bank','E · giao dịch',2000]],code:'A  CDN                 engine, code, mô hình, ảnh\nB  GET  /v1/config     GameConfig (ETag)\nC  POST /v1/commands   lệnh có commandId\nD  WSS  /v1/realtime   RealtimeMessage\nE  POST /v1/partner/bank/events (ký số)',note:['Ghi nhớ','Chiều E không đi qua app của người chơi, nên không ai giả được giao dịch từ điện thoại.']},
+ {n:'Lưu ở đâu',tag:'Tổng quan',t:'Ba kho, ba nhịp thay đổi',d:['DB giữ bản gốc lâu dài và sổ cái: mỗi thay đổi số dư là một dòng ghi thêm, không sửa. Redis giữ thứ đổi từng giây và dùng chung: máu Mạch Vàng, xếp hạng tuần. Kho phân tích nhận hành vi để đo, không ảnh hưởng điểm.'],pk:[['api','pg','req','sổ cái',0],['api','redis','req','xếp hạng tuần',600],['game','ana','req','block_break',1200]],code:'ledger  player 8f14…  coal +1  stars +10  reason mine.break  cmd 2b1f…02\nredis   ZINCRBY lb:2026-W51 10 8f14…',note:['Nguyên tắc','Gửi lại cùng một yêu cầu không cộng thưởng hai lần: mỗi lệnh có commandId, mỗi sự kiện ngân hàng có eventId.']}
+]},
+{g:0,id:'vao-game',n:'Vào game lần đầu',sum:'Từ banner đến Trạm xuất phát',d:'Người dùng mở game lần đầu: lấy file tĩnh, đăng nhập bằng app ngân hàng, tạo người chơi, tải cấu hình và trạng thái, mở kênh realtime.',kpi:[['Kênh','HTTPS + WSS'],['Tải lần đầu (demo)','10,7 giây'],['Dung lượng (demo)','5,8 MB'],['Người chơi','chưa có']],steps:[
+ {n:'Mở game',tag:'Điện thoại',t:'App ngân hàng mở game',d:['Người dùng chạm banner trong app ngân hàng. App mở game trong webview và truyền một mã đăng nhập ngắn hạn qua JS bridge.','Game không thấy mật khẩu, số tài khoản hay số dư.'],pk:[['bankapp','game','req','bankToken',0]],code:'{\n  "bankToken": "eyJhbGciOiJSUzI1NiJ9…",\n  "bankProfile": "demo",\n  "clientVersion": "0.1.0",\n  "device": { "platform": "android", "qualityTier": "medium" }\n}',note:['Lưu ý','Mã chỉ sống vài phút và chỉ dùng một lần để đổi lấy phiên chơi.']},
+ {n:'Tải file tĩnh',tag:'CDN',t:'Lấy đồ họa từ CDN',d:['Game tải gói khởi động trước: engine, code, Trạm xuất phát, nhân vật. Hầm mỏ tầng 3–4 và 89 mũ tải sau, khi cần.','Tên file kèm mã băm nên lần sau mở game gần như không phải tải lại.'],pk:[['game','cdn','req','gói khởi động',0],['cdn','game','asset','engine · code · Trạm',1000],['cdn','game','asset','tầng 1–2',2000]],code:'GET /boot.3f9a2c.pack       Cache-Control: max-age=31536000, immutable\nGET /floor-1-2.81b0e4.pack\n# để sau: floor-3-4.*.pack · hats.*.pack (1,9 MB trong demo)',note:['Từ số đo bản demo','Lần đầu mất 10,7 giây. Mũ chiếm 1/3 dung lượng và đang tải ngay từ đầu; chuyển sang tải sau sẽ nhanh hơn nhiều.']},
+ {n:'Đăng nhập',tag:'Server',t:'Đổi mã ngân hàng lấy phiên chơi',d:['Game gửi mã sang Game service. Game service hỏi SSO ngân hàng mã có thật không và nhận lại mã khách hàng đã ẩn danh.'],pk:[['game','api','req','POST /v1/session',0],['api','sso','req','kiểm tra mã',900],['sso','api','res','bankUserRef',1800]],code:'// SSO trả về\n{ "bankUserRef": "u_7f3a9c", "maskedPhone": "0955149xxx" }',note:['Vì sao ẩn danh','Server game chỉ lưu playerId và SĐT đã che 3 số cuối, không lưu mã khách hàng gốc.']},
+ {n:'Tạo người chơi',tag:'Server',t:'Lần đầu: tạo trạng thái mặc định',d:['Không tìm thấy người chơi, Game service tạo trạng thái mặc định giống MtCore._fresh() của demo: 30 thể lực, 1 vía, Cuốc Gỗ, tầng 1, danh hiệu Thợ học việc, chuỗi điểm danh 1 ngày.','Cùng lúc bốc 3 nhiệm vụ đầu tiên và trả về sessionToken.'],pk:[['api','pg','req','tạo người chơi',0],['api','game','res','sessionToken',1700]],fx:[['api','trạng thái mặc định',900]],kpi:{'Người chơi':'mới tạo'},code:'{\n  "sessionToken": "eyJ…",\n  "playerId": "8f14e45f-ceea-467a-9575-6e8a1c2d3b40",\n  "isNewPlayer": true,\n  "realtime": { "url": "wss://…/v1/realtime", "ticket": "tk_91x…" }\n}'},
+ {n:'Cấu hình',tag:'Server',t:'Tải luật chơi',d:['Lần đầu chưa có bản lưu, server trả cả file cấu hình: 4 tầng, 5 cuốc, 6 giao dịch, 90 mũ, 16 mẫu khoáng, thẻ mùa, nhiệm vụ, sự kiện.','Bảng tỉ lệ ngẫu nhiên không nằm trong file này.'],pk:[['game','api','req','GET /v1/config',0],['api','game','res','200 · GameConfig',1000]],code:'HTTP/1.1 200 OK\nETag: "2026.12.16-demo"\nContent-Encoding: br\n\n{ "meta": { "configVersion": "2026.12.16-demo" }, "floors": [ … ], "picks": [ … ] }',note:['Chỉ server biết','DropTables: tỉ lệ hóa hiếm 8%, vía ×1,6, Giờ Vàng ×2, bảng quay Đá Quà. Lộ ra là người chơi tính được cách ăn quà.']},
+ {n:'Trạng thái',tag:'Server',t:'Tải toàn bộ trạng thái người chơi',d:['Game xin bản chụp trạng thái. Server trả kèm các số tính sẵn: thể lực tối đa, tầng đã mở, lượt giao dịch còn lại hôm nay.'],pk:[['game','api','req','GET /v1/player/state',0],['api','pg','req','đọc bản ghi',900],['pg','api','res','PlayerState',1800],['api','game','res','snapshot · v1',2800]],code:'{\n  "stateVersion": 1,\n  "state": { "resources": { "stamina": 30, "stars": 0, "luck": 1, "tnt": 0 },\n             "mining": { "pickTier": 0, "floor": 1 } },\n  "derived": { "staminaMax": 30, "unlockedFloors": [1],\n               "transactionsLeft": { "qr": 3, "transfer": 3, "bill": 3 } }\n}'},
+ {n:'Realtime',tag:'Realtime',t:'Mở kênh đẩy dữ liệu',d:['Game mở WebSocket bằng vé vừa nhận. Cổng realtime đọc sự kiện đang chạy trong Redis và đẩy xuống ngay.'],pk:[['game','rt','req','mở WebSocket',0],['rt','redis','req','sự kiện đang chạy',900],['redis','rt','res','Giờ Vàng đang bật',1800],['rt','game','push','event.started',2700]],code:'{ "channel": "event.golden_hour", "seq": 412, "type": "event.started",\n  "data": { "active": true, "rareMultiplier": 2 } }'},
+ {n:'NPC & LIVE',tag:'Server',t:'Lấp đầy Trạm xuất phát',d:['Game lấy danh sách 9 thợ NPC do server cấp (để mọi người thấy cùng một nhóm) và 20 dòng LIVE gần nhất. Chuyển động của NPC vẫn chạy trên máy.'],pk:[['game','api','req','GET /v1/bots · /v1/feed/recent',0],['api','redis','req','đọc',900],['api','game','res','9 thợ · 20 dòng LIVE',1800]],kpi:{'Người chơi':'vào Trạm'},code:'{ "bots": [ { "botId": "b3", "displayName": "0702801xxx", "title": "tho_ca",\n             "hat": "MinerHat01", "stars": 3120 } ] }'}
+]},
+{g:0,id:'quay-lai',n:'Quay lại & ngày mới',sum:'Bù thời gian đã trôi',d:'Người chơi tắt app rồi quay lại sáng hôm sau. Không có tiến trình chạy nền cho từng người: mọi thứ theo thời gian được tính lúc đọc.',kpi:[['Thể lực','12 / 30'],['Chuỗi điểm danh','3 ngày'],['Nhiệm vụ','hôm qua'],['Kho thợ thuê','0 / 8']],steps:[
+ {n:'Mở lại',tag:'Server',t:'Phiên mới, không tải lại file',d:['App truyền mã mới, game đổi lấy phiên chơi mới. File tĩnh và cấu hình còn trong cache nên chỉ mất một lần hỏi ETag.'],pk:[['bankapp','game','req','bankToken',0],['game','api','req','POST /v1/session',800],['api','game','res','sessionToken',1800],['game','api','req','GET /v1/config',2600],['api','game','res','304',3400]]},
+ {n:'Bù thể lực',tag:'Server',t:'Thể lực hồi trong lúc vắng',d:['Server tính từ staminaUpdatedAt tới giờ hiện tại: bản thật đề xuất 1 thể lực mỗi 360 giây (demo 20 giây), dừng ở mức tối đa. Buff đã quá hạn tự coi là tắt.'],pk:[['game','api','req','GET /v1/player/state',0],['api','pg','req','đọc',800],['api','game','res','snapshot',2600]],fx:[['api','+18, chạm mức tối đa',1700]],kpi:{'Thể lực':'30 / 30'},code:'stamina = min(staminaMax, stamina + (now − staminaUpdatedAt) / staminaRegenSec)'},
+ {n:'Sang ngày',tag:'Server',t:'Qua 0h giờ server: ngày mới',d:['Ngày đã đổi nên server reset lượt thưởng giao dịch, ca sáng, rương ngày. Hôm qua có chơi nên chuỗi điểm danh tăng 1; bỏ một ngày thì chuỗi về 1 và đánh dấu có thể cứu.'],pk:[['api','pg','req','reset ngày',900]],fx:[['api','txToday = {} · chuỗi +1',0]],kpi:{'Chuỗi điểm danh':'4 ngày'},code:'{ "daily": { "day": "2026-12-17", "streak": 4, "streakBroken": false,\n            "checkinClaimed": false, "morningClaimed": false,\n            "chestClaimed": false, "transactionsToday": {} } }',note:['Theo giờ server','Không dùng giờ trên máy: demo có dayOffset để nhảy ngày khi test, bản thật chỉ bật ở môi trường test.']},
+ {n:'Nhiệm vụ mới',tag:'Server',t:'Bốc 3 nhiệm vụ ngày',d:['Mỗi nhóm bốc ngẫu nhiên 1 nhiệm vụ: đào, ngân hàng, xã hội. Nhiệm vụ "Thu quặng từ Thợ thuê" chỉ bốc khi người chơi đã có thợ.'],pk:[['api','pg','req','3 nhiệm vụ',900]],fx:[['api','đào · ngân hàng · xã hội',0]],kpi:{'Nhiệm vụ':'3 mới'},code:'"quests": [\n  { "group": "mine",   "key": "rare",    "goal": 1, "text": "Đào 1 quặng Vàng trở lên" },\n  { "group": "bank",   "key": "tx_qr",   "goal": 2, "text": "Quét QR 2 lần", "transaction": "qr" },\n  { "group": "social", "key": "hype",    "goal": 1, "text": "Hype 1 thợ mỏ" } ]'},
+ {n:'Thợ & Đá Quà',tag:'Server',t:'Thợ thuê và Đá Quà tính lúc đọc',d:['Có thợ thuê thì kho được lấp theo thời gian vắng (tối đa sức chứa); sang ngày mới kho được lấp đầy. Đá Quà quá giờ khóa thì chuyển sang sẵn sàng đập.'],pk:[['api','game','res','kho 8 / 8 · Đá Quà sẵn sàng',1200]],fx:[['api','min(8, thời gian ÷ 30 s)',0]],kpi:{'Kho thợ thuê':'8 / 8'},note:['Vì sao không chạy nền','Hàng trăm nghìn người chơi mà mỗi người một tiến trình đếm giờ thì tốn tài nguyên vô ích. Tính lúc đọc cho cùng kết quả.']}
+]},
+// ================= VÒNG CHƠI =================
+{g:1,id:'luot-dao',n:'Một lượt đào',sum:'Vào mỏ đến hết thể lực',d:'Vòng chơi chính. Game chỉ báo "tôi đập khối X bao nhiêu nhát"; server quyết khối hóa gì, được bao nhiêu, có rơi Đá Quà không.',kpi:[['Thể lực','30 / 30'],['Sao','0'],['Vía','1'],['Bùa ngân hàng','1'],['Than','0']],steps:[
+ {n:'Chọn tầng',tag:'Server',t:'Lên xe, chọn tầng',d:['Ở bến xe tại Trạm, người chơi chọn tầng. Server kiểm tra cấp và số Sập hầm cộng đồng đã đào thông, rồi sinh danh sách cục quặng theo trọng số của tầng.','Demo sinh quặng trên máy; bản thật để server sinh để không ai tự đặt quặng hiếm cạnh mình.'],pk:[['game','api','req','mine.enter_floor · 1',0],['api','pg','req','cấp, tầng đã mở',900],['api','game','res','12 cục quặng',2000]],code:'{ "floor": 1, "spots": [\n  { "spotId": "f1-s07", "oreType": "coal", "hp": 3 },\n  { "spotId": "f1-s08", "oreType": "iron", "hp": 4 } ] }',note:['Điều kiện mở tầng','Tầng 1: cấp 1 · Tầng 2: cấp 3 · Tầng 3: cấp 5 + 1 Sập hầm · Tầng 4: cấp 8 + 2 Sập hầm.']},
+ {n:'Tầng khóa',tag:'Server',t:'Chọn tầng chưa mở',d:['Người chơi cấp 3 chọn tầng 3. Server từ chối và nói thiếu gì, game hiện ổ khóa kèm điều kiện.'],pk:[['game','api','req','mine.enter_floor · 3',0],['api','game','err','FLOOR_LOCKED',1100]],code:'{ "status": "rejected",\n  "error": { "code": "FLOOR_LOCKED", "status": 403,\n             "detail": "Cần cấp 5 và 1 Sập hầm đã thông" } }'},
+ {n:'Xuống mỏ',tag:'Điện thoại',t:'Đi xe xuống và tìm quặng',d:['Xe xuống hầm (demo mất khoảng 8 giây, đề xuất rút còn 2–3 giây). Nếu đang có Máy dò, game hiện icon và khoảng cách tới quặng từ danh sách cục quặng đã nhận, không cần hỏi lại server.'],fx:[['game','Máy dò: hiện vị trí quặng',0]],pk:[['game','ana','req','run_start',600]]},
+ {n:'Nhát đầu',tag:'Server',t:'Nhát đầu quyết cục quặng hóa gì',d:['Nhát đầu vào một cục, server xét: có bùa ngân hàng không, còn vía không, Giờ Vàng, Máy dò, Dầu đèn có bật không. Ở đây bùa đã dùng hết lượt trước, nên trừ 1 vía và quay tỉ lệ: vẫn ra Than.'],pk:[['game','api','req','mine.reveal',0],['api','redis','req','Giờ Vàng?',900],['redis','api','res','không',1800],['api','game','res','coal · −1 vía',3000]],fx:[['api','quay tỉ lệ hóa hiếm',2400]],kpi:{'Vía':'0'},code:'{ "spotId": "f1-s07", "oreType": "coal",\n  "transformed": false, "luckUsed": true, "charmUsed": false }',note:['Tỉ lệ','8% × hệ số tầng; vía ×1,6; Giờ Vàng ×2; Máy dò ×1,5; Dầu đèn ×1,3. 20% số lần hóa sẽ nhảy 2 bậc. Chỉ nằm trên server.']},
+ {n:'Có bùa',tag:'Server',t:'Nhát đầu khi đang có bùa ngân hàng',d:['Người chơi có 1 bùa Đá Hóa Đơn (từ lần thanh toán hóa đơn). Cục kế tiếp chắc chắn thành Đá Hóa Đơn, bùa được dùng, không tốn vía.'],pk:[['game','api','req','mine.reveal',0],['api','game','res','Đá Hóa Đơn!',1100]],kpi:{'Bùa ngân hàng':'0'},code:'{ "spotId": "f1-s09", "oreType": "iron", "bankOre": "bill",\n  "transformed": true, "charmUsed": true }',note:['Đập quặng ngân hàng','+60 sao, 1 Đá Quà gốc 10.000đ, và mẫu Đá Hóa Đơn cho Bảo tàng nếu chưa có.']},
+ {n:'Đập vỡ',tag:'Server',t:'Cục quặng vỡ',d:['Game gom các nhát và gửi một lần khi cục vỡ. Server kiểm đủ thể lực, tốc độ không vượt sức cuốc, rồi cộng quặng, sao (nhân thêm 10% mỗi tầng sâu hơn), kinh nghiệm, tiến độ nhiệm vụ.','Mọi thay đổi ghi sổ cái trong một giao dịch cơ sở dữ liệu.'],pk:[['game','api','req','mine.break · 3 nhát',0],['api','pg','req','sổ cái',1700],['api','game','res','+10 sao · −3 thể lực',2700]],fx:[['api','kiểm thể lực, tốc độ',900]],kpi:{'Thể lực':'27 / 30','Sao':'10','Than':'1'},code:'{ "results": [{ "status": "applied",\n    "outcome": { "oreType": "coal", "stars": 10, "xp": 5,\n      "respawn": { "spotId": "f1-s07", "respawnAt": 1797300032000 } } }],\n  "statePatch": { "resources": { "stamina": 27, "stars": 10, "inventory": { "coal": 1 } } } }',note:['Sao gốc','Than 10 · Sắt 18 · Vàng 40 · Pha lê 80. Quặng mọc lại sau 20 giây.']},
+ {n:'Lan tỏa',tag:'Realtime',t:'Xếp hạng và LIVE',d:['Server cộng sao tuần vào bảng xếp hạng trong Redis. Quặng hiếm (Vàng trở lên) tạo thêm một dòng LIVE cho mọi người đang online và +2 điểm mùa.'],pk:[['api','redis','req','sao tuần +40',0],['api','rt','req','feed: đào được Vàng',800],['rt','game','push','LIVE',1700],['rt','crowd','push','LIVE',1700]],kpi:{'Sao':'50'},code:'{ "channel": "feed", "type": "feed.item",\n  "data": { "kind": "rare", "text": "0955149xxx đào được Quặng Vàng!" } }'},
+ {n:'Hết thể lực',tag:'Server',t:'Hết thể lực: server từ chối',d:['Thể lực về 0, nhát tiếp bị từ chối. Server trả kèm các cách hồi: chờ, nghỉ, ăn ở tiệm, làm giao dịch. Game hiện gợi ý giao dịch lần đầu (nudged).'],pk:[['game','api','req','mine.break',0],['api','game','err','NOT_ENOUGH_STAMINA',1000],['game','ana','req','stamina_empty',1900]],kpi:{'Thể lực':'0 / 30'},code:'{ "status": "rejected", "error": { "code": "NOT_ENOUGH_STAMINA" },\n  "hints": ["rest", "shop.bread", "tx.topup", "tx.qr"] }'},
+ {n:'Về trạm',tag:'Điện thoại',t:'Lên "Xe về trạm"',d:['Người chơi đứng gần xe về trạm. Quặng đã nằm trong túi từ lúc đập (server đã ghi), nên về trạm không cần gửi gì thêm; demo cũng không có màn tổng kết.'],pk:[['game','ana','req','run_end',0]],fx:[['game','giữ quặng, về Trạm',600]]}
+]},
+{g:1,id:'the-luc',n:'Thể lực & hồi phục',sum:'Tốn, hồi, ăn, nghỉ',d:'Thể lực là nhịp chính của vòng chơi và là chỗ giao dịch ngân hàng chen vào tự nhiên nhất.',kpi:[['Thể lực','4 / 33'],['Đang nghỉ','không'],['Than','12'],['Cấp','1']],steps:[
+ {n:'Mức tối đa',tag:'Server',t:'Thể lực tối đa đến từ đâu',d:['Tối đa = 30 + 3 × cấp cuốc + (cấp − 1), phần cộng theo cấp tối đa 10. Cuốc Rồng ở cấp 11 trở lên được 52.','Mỗi nhát cuốc tốn 1, bất kể trúng hay trượt cục.'],pk:[['game','api','req','GET /v1/player/state',0],['api','game','res','staminaMax 33',1500]],fx:[['api','30 + 3×1 + 0 = 33',700]],code:'staminaMax = staminaBase + 3 × pickTier + min(10, level − 1)'},
+ {n:'Tự hồi',tag:'Server',t:'Tự hồi theo thời gian',d:['Không cần gửi gì: mỗi lần đọc hoặc ghi trạng thái, server cộng phần đã hồi kể từ staminaUpdatedAt. Bản thật đề xuất 360 giây một điểm (demo 20 giây).'],pk:[['game','api','req','bất kỳ lệnh nào',0],['api','game','res','stamina đã bù',1300]],fx:[['api','bù theo thời gian',700]],kpi:{'Thể lực':'7 / 33'}},
+ {n:'Nghỉ',tag:'Server',t:'Bấm Nghỉ, ngồi cạnh lửa trại',d:['Bấm Nghỉ (phím R) để hồi nhanh ×2,5; ngồi cạnh lửa trại ×5. Game báo trạng thái nghỉ để server tính đúng; ngồi lửa trại cũng tính nhiệm vụ "Ngồi nghỉ bên lửa trại".'],pk:[['game','api','req','rest.set · campfire',0],['api','pg','req','resting = campfire',900]],fx:[['api','tốc độ hồi ×5',1500]],kpi:{'Đang nghỉ':'lửa trại','Thể lực':'19 / 33'},note:['Kiểm tra','Server chỉ nhận chế độ lửa trại khi nhân vật đang ở Trạm; vị trí chi tiết vẫn do game giữ.']},
+ {n:'Ăn ở tiệm',tag:'Server',t:'Đổi Than lấy đồ ăn',d:['Bánh mì kẹp 4 Than → +5; Cà phê thợ mỏ 8 Than → +12. Server trừ quặng và cộng thể lực trong một lần ghi; đồ ăn không bị chặn ở mức tối đa.'],pk:[['game','api','req','shop.buy · coffee',0],['api','pg','req','−8 Than · +12',900],['api','game','res','+12 thể lực',1800]],kpi:{'Thể lực':'31 / 33','Than':'4','Đang nghỉ':'không'}},
+ {n:'Lên cấp',tag:'Server',t:'Lên cấp: hồi đầy',d:['Đủ kinh nghiệm thì lên cấp: thể lực hồi đầy, +1 vía, tối đa tăng 1. Giao dịch ngân hàng cũng cho +5 đến +10 thể lực (xem nhóm Ngân hàng).'],pk:[['game','api','req','mine.break',0],['api','game','res','lên cấp 2',1100]],fx:[['api','hồi đầy · +1 vía',600]],kpi:{'Cấp':'2','Thể lực':'34 / 34'}}
+]},
+{g:1,id:'buff',n:'Kíp nổ & buff',sum:'Bốn đồ trợ giúp từ giao dịch',d:'Buff là phần thưởng chính của giao dịch ngân hàng. Server lưu giờ hết hạn; game chỉ đếm ngược để hiển thị.',kpi:[['Kíp nổ','1'],['Máy dò','tắt'],['Dầu đèn','tắt'],['Đồng đội','tắt']],steps:[
+ {n:'Kíp nổ',tag:'Server',t:'Kíp nổ phá ngay một khối',d:['Dùng 1 kíp nổ, cục gần nhất vỡ ngay không tốn thể lực. Dùng vào Mạch Vàng hay Sập hầm thì góp 1.500 sức.','Có từ: Quét QR, điểm danh ngày 6, thẻ mùa cấp 3 và 9.'],pk:[['game','api','req','mine.use_tnt',0],['api','game','res','vỡ · +18 sao',1100]],kpi:{'Kíp nổ':'0'}},
+ {n:'Máy dò',tag:'Server',t:'Máy dò 2 phút',d:['Từ Chuyển khoản. Game hiện vị trí và khoảng cách tới quặng, có mũi tên khi quặng ngoài màn hình. Trên server, tỉ lệ hóa hiếm ×1,5 trong thời gian bật.'],pk:[['api','game','res','scannerUntil',0]],fx:[['game','hiện vị trí quặng',900]],kpi:{'Máy dò':'2:00'}},
+ {n:'Dầu đèn',tag:'Server',t:'Dầu đèn 5 phút',d:['Từ Thanh toán hóa đơn. Soi sáng tầng 3 và 4 (tầng tối). Trên server: tỉ lệ hóa hiếm ×1,3 và 6% mỗi cục vỡ ra mẫu Đá Hóa Đơn.'],pk:[['api','game','res','oilUntil',0]],fx:[['game','soi sáng tầng tối',900]],kpi:{'Dầu đèn':'5:00'}},
+ {n:'Đồng đội',tag:'Server',t:'Đồng đội 10 phút',d:['Từ Mời bạn bè. Nhân vật "Bạn của bạn" đi theo và đào cùng; khi đứng gần, sao từ quặng ×1,5.'],pk:[['game','api','req','mine.break · friendNearby',0],['api','game','res','+15 sao (×1,5)',1100]],kpi:{'Đồng đội':'10:00'}},
+ {n:'Cộng dồn',tag:'Server',t:'Cộng dồn và hết hạn',d:['Làm thêm giao dịch khi buff còn chạy thì cộng thêm thời gian vào giờ hết hạn. Server không cần hẹn giờ tắt: khi tính, buff quá giờ coi như không có.'],pk:[['core','evt','bank','transfer (lần 2)',0],['evt','api','req','scanner +120 s',1000],['api','pg','req','scannerUntil mới',2000],['api','game','res','Máy dò 3:40',2800]],fx:[['api','until = max(now, until) + 120 s',1500]],code:'"buffs": { "scannerUntil": 1797300240000, "oilUntil": 0, "friendUntil": 0 }'}
+]},
+// ================= KINH TẾ & SƯU TẬP =================
+{g:2,id:'tiem-ren',n:'Tiệm & Lò Rèn',sum:'Đổi quặng lấy đồ, rèn cuốc',d:'Quặng đào về chỉ có giá trị khi tiêu: đổi đồ ăn, bùa, danh hiệu ở Tiệm Tạp Hóa, hoặc rèn cuốc mạnh hơn ở Lò Rèn.',kpi:[['Than','52'],['Sắt','20'],['Vàng','6'],['Cuốc','Gỗ'],['Vía','4']],steps:[
+ {n:'Đồ ăn',tag:'Server',t:'Bánh mì và cà phê',d:['Bánh mì kẹp 4 Than +5 thể lực; Cà phê thợ mỏ 8 Than +12. Mỗi lần mua là một giao dịch trọn gói: thiếu quặng thì từ chối cả hai bên.'],pk:[['game','api','req','shop.buy · bread',0],['api','pg','req','−4 Than · +5',900],['api','game','res','+5 thể lực',1800]],kpi:{'Than':'48'}},
+ {n:'Bùa may mắn',tag:'Server',t:'Bùa may mắn: 5 Sắt → +1 vía',d:['Vía tối đa 5. Demo có lỗi: vía đầy vẫn trừ Sắt. Bản thật từ chối khi vía đã đầy.'],pk:[['game','api','req','shop.buy · charm',0],['api','game','res','+1 vía',1100]],kpi:{'Sắt':'15','Vía':'5'},note:['Sửa lỗi demo','Vía đầy → trả lỗi CAP_REACHED, không trừ Sắt.']},
+ {n:'Danh hiệu',tag:'Server',t:'Mua danh hiệu',d:['Vua Than: 40 Than. Chúa Pha Lê: 10 Pha lê. Mua xong tự đội luôn; đã có rồi thì bấm lại chỉ đổi sang dùng, không trừ quặng.'],pk:[['game','api','req','shop.buy · tvt',0],['api','pg','req','−40 Than',900],['api','game','res','danh hiệu Vua Than',1800]],kpi:{'Than':'8'}},
+ {n:'Rèn cuốc',tag:'Server',t:'Rèn cuốc cấp kế tiếp',d:['Cuốc Sắt 10 Than + 5 Sắt · Cuốc Vàng 15 Sắt + 5 Vàng · Cuốc Pha Lê 12 Vàng + 4 Pha lê · Cuốc Rồng 20 Vàng + 12 Pha lê, cần cấp 8. Mỗi cấp cuốc: sức đào +1, thể lực tối đa +3.'],pk:[['game','api','req','forge.craft · 2',0],['api','pg','req','−15 Sắt −5 Vàng',900],['api','game','res','Cuốc Vàng · sức ×3',1800]],kpi:{'Sắt':'0','Vàng':'1','Cuốc':'Vàng'},code:'{ "type": "forge.craft", "tier": 2 }\n→ { "pickTier": 2, "pickPower": 3, "staminaMax": 36 }'},
+ {n:'Đổi danh hiệu',tag:'Server',t:'Chọn danh hiệu hiển thị',d:['Danh hiệu hiện dưới tên nhân vật, trên bảng xếp hạng và dòng LIVE, nên đổi xong server cập nhật cả bản ghi xếp hạng.'],pk:[['game','api','req','title.equip',0],['api','redis','req','cập nhật hồ sơ xếp hạng',900],['api','game','res','ok',1600]]}
+]},
+{g:2,id:'thoi-trang',n:'Thời trang & mũ',sum:'Vé, quay, chỉ, dệt, đội',d:'90 mũ chia 4 độ hiếm. Quay bằng vé; mũ trùng ra chỉ để dệt mũ còn thiếu. Kết quả quay luôn do server quyết.',kpi:[['Vé','2'],['Vàng','11'],['Chỉ','28'],['Mũ đã có','14 / 90'],['Bảo hiểm','9 / 10']],steps:[
+ {n:'Đổi vé',tag:'Server',t:'Đổi quặng lấy vé',d:['5 Vàng hoặc 2 Pha lê đổi 1 vé thời trang. Vé còn đến từ Đá Quà và bộ Bảo tàng Huyền thoại (3 vé).'],pk:[['game','api','req','hat.buy_ticket · gold',0],['api','game','res','+1 vé',1100]],kpi:{'Vé':'3','Vàng':'6'}},
+ {n:'Quay mũ',tag:'Server',t:'Quay mũ: server quyết',d:['Tỉ lệ Thường 62% · Hiếm 27% · Sử thi 9% · Huyền thoại 2%. Bảo hiểm: 10 lần chưa ra Sử thi trở lên thì lần tiếp chắc chắn Sử thi+. Mỗi lần quay +2 điểm mùa.'],pk:[['game','api','req','hat.spin · 1',0],['api','pg','req','−1 vé',1800],['api','game','res','Mũ Kỳ Lân · Sử thi',2700]],fx:[['api','bảo hiểm 10/10 → Sử thi+',900]],kpi:{'Vé':'2','Mũ đã có':'15 / 90','Bảo hiểm':'0 / 10'}},
+ {n:'Mũ trùng',tag:'Server',t:'Trùng mũ ra chỉ',d:['Quay trúng mũ đã có thì nhận chỉ theo độ hiếm: 2 · 5 · 12 · 30.'],pk:[['game','api','req','hat.spin · 1',0],['api','game','res','trùng · +5 chỉ',1100]],kpi:{'Vé':'1','Chỉ':'33','Bảo hiểm':'1 / 10'}},
+ {n:'Dệt mũ',tag:'Server',t:'Dệt đúng mũ còn thiếu',d:['Chạm vào mũ chưa có trong Tủ mũ để dệt: 12 · 30 · 70 · 160 chỉ theo độ hiếm. Đủ 90 mũ mở danh hiệu Người Sành Điệu.'],pk:[['game','api','req','hat.craft · WinterHat01',0],['api','game','res','Mũ Len Mùa Đông',1100]],kpi:{'Chỉ':'21','Mũ đã có':'16 / 90'}},
+ {n:'Đội mũ',tag:'Realtime',t:'Đội mũ cho người khác thấy',d:['Mũ hiện trên nhân vật, bảng xếp hạng và LIVE. Mô hình mũ tải từ CDN khi lần đầu cần, không tải sẵn 89 mũ như demo.'],pk:[['game','api','req','hat.equip',0],['game','cdn','req','mô hình mũ',600],['cdn','game','asset','WinterHat01.glb',1500],['api','redis','req','hồ sơ xếp hạng',900]]}
+]},
+{g:2,id:'bao-tang',n:'Bảo tàng & mẫu khoáng',sum:'16 mẫu, 4 bộ',d:'Mẫu khoáng rơi khi đào và lưu vào Bảo tàng. Đủ một bộ thì nhận quà một lần; bộ Ngân hàng chỉ đủ khi làm đủ 4 loại giao dịch.',kpi:[['Mẫu','5 / 16'],['Bộ Tầng nông','3 / 4'],['Bộ Ngân hàng','1 / 4'],['Đá Quà','0']],steps:[
+ {n:'Rơi mẫu',tag:'Server',t:'Mẫu rơi khi đào',d:['Mỗi cục vỡ có 30% ra mẫu ứng với loại quặng. Pha lê ở tầng 3–4 có 8% ra mẫu Huyền thoại; có Dầu đèn thì 6% ra mẫu Đá Hóa Đơn. Rương ngày cũng cho 1 mẫu.'],pk:[['game','api','req','mine.break · Sắt',0],['api','game','res','mẫu mới: Malachit',1200]],fx:[['api','30% · chọn ngẫu nhiên trong bộ',600]],kpi:{'Mẫu':'6 / 16','Bộ Tầng nông':'4 / 4'}},
+ {n:'Mẫu trùng',tag:'Server',t:'Trùng mẫu đổi ra sao',d:['Mẫu đã có thì đổi thành sao theo độ hiếm: 10 · 25 · 60 · 150.'],pk:[['game','api','req','mine.break',0],['api','game','res','trùng · +25 sao',1100]]},
+ {n:'Đủ bộ',tag:'Server',t:'Nhận quà đủ bộ',d:['Bộ Tầng nông (đào Than, Sắt): +10 thể lực, +60 sao. Bộ Tầng sâu (Vàng, Pha lê): +15 thể lực, +150 sao. Mỗi bộ nhận một lần.'],pk:[['game','api','req','museum.claim_set · nong',0],['api','pg','req','setsClaimed',900],['api','game','res','+10 thể lực · +60 sao',1800]]},
+ {n:'Bộ Ngân hàng',tag:'Ngân hàng',t:'Bộ Ngân hàng cần 4 loại giao dịch',d:['4 mẫu chỉ rơi từ quặng ngân hàng: Quặng QR, Mạch Chuyển Khoản, Đá Hóa Đơn, Ngọc Tiết Kiệm. Đủ bộ nhận 1 Đá Quà voucher 100.000đ.'],pk:[['game','api','req','museum.claim_set · bank',0],['api','rwd','req','tạo Đá Quà',900],['api','game','res','Đá Quà voucher 100.000đ',1800]],kpi:{'Bộ Ngân hàng':'4 / 4','Đá Quà':'1'},note:['Gắn với ngân hàng','Đây là mục tiêu dài hạn kéo người chơi thử cả 4 loại giao dịch.']},
+ {n:'Huyền thoại',tag:'Server',t:'Bộ Huyền thoại',d:['4 mẫu từ Pha lê tầng 3–4 và Mạch Vàng hạng cao nhất. Đủ bộ: Đá Quà 3 vé thời trang và danh hiệu Nhà Sưu Tầm.'],pk:[['game','api','req','museum.claim_set · legend',0],['api','rwd','req','Đá Quà 3 vé',1000],['api','game','res','+3 vé · Nhà Sưu Tầm',2000]],fx:[['api','đủ 4 mẫu Huyền thoại',600]]}
+]},
+{g:2,id:'cap-do',n:'Cấp độ & mở tầng',sum:'Kinh nghiệm, cấp, tầng mới',d:'Kinh nghiệm đến từ đào và thu quặng thợ thuê. Cấp mở tầng mới, tăng thể lực tối đa và mở danh hiệu.',kpi:[['Cấp','4'],['Kinh nghiệm','148 / 160'],['Tầng mở','1, 2'],['Danh hiệu','Thợ học việc']],steps:[
+ {n:'Kinh nghiệm',tag:'Server',t:'Kinh nghiệm mỗi cục',d:['Than 5 · Sắt 8 · Vàng 15 · Pha lê 30. Thu quặng thợ thuê được 50%.'],pk:[['game','api','req','mine.break · Vàng',0],['api','game','res','+15 kinh nghiệm',1100]],kpi:{'Kinh nghiệm':'163 / 160'}},
+ {n:'Lên cấp',tag:'Server',t:'Lên cấp',d:['Cần 40 + 30 × cấp hiện tại. Lên cấp: hồi đầy thể lực, +1 vía, thể lực tối đa +1 (tối đa +10).'],fx:[['api','cấp 5 · hồi đầy · +1 vía',0]],pk:[['api','rt','req','feed: lên cấp',800],['rt','game','push','lên cấp 5',1600]],kpi:{'Cấp':'5','Kinh nghiệm':'3 / 190'}},
+ {n:'Danh hiệu',tag:'Server',t:'Cấp 5: danh hiệu Thợ Cả',d:['Server mở danh hiệu khi đạt điều kiện; người chơi tự chọn có đội không.'],pk:[['api','pg','req','player_title: tho_ca',0],['api','game','res','danh hiệu mới',1000]],fx:[['api','mở Thợ Cả',400]],kpi:{'Danh hiệu':'Thợ Cả'}},
+ {n:'Mở tầng',tag:'Server',t:'Mở tầng mới',d:['Cấp 5 đủ điều kiện cấp cho tầng 3, nhưng tầng 3 còn cần cộng đồng đào thông 1 Sập hầm. Khi cả hai đủ, server thêm tầng vào unlockedFloors.'],pk:[['api','redis','req','Sập hầm đã thông: 1',0],['api','game','res','unlockedFloors [1,2,3]',1100]],kpi:{'Tầng mở':'1, 2, 3'}}
+]},
+// ================= NGÂN HÀNG =================
+{g:3,id:'giao-dich',n:'Giao dịch → thưởng',sum:'Toàn bộ đường đi của một giao dịch',d:'Điểm giao giữa game và ngân hàng. Game chỉ mở màn hình giao dịch; thưởng chỉ đến khi chính ngân hàng xác nhận giao dịch thành công.',kpi:[['Lượt hóa đơn','còn 3 / 3'],['Thể lực','12'],['Dầu đèn','tắt'],['Bùa ngân hàng','0']],steps:[
+ {n:'Bấm Quầy',tag:'Server',t:'Bấm Quầy Ngân Hàng',d:['Người chơi chọn Thanh toán hóa đơn ở Quầy Ngân Hàng (hoặc lối tắt Ngân hàng ở menu phải). Game tạo một yêu cầu giao dịch (intent) để sau ghép kết quả về đúng người, đúng lượt.'],pk:[['game','api','req','POST /v1/bank/intents',0],['api','pg','req','lưu intent',900],['api','game','res','intentId · màn hóa đơn',1900]],code:'{ "intentId": "int_5521", "status": "pending",\n  "launch": { "method": "bridge", "action": "billPayment" } }',note:['Thay cho demo','Demo có nút Xác nhận giả lập. Bản thật bỏ nút đó; giả lập chỉ còn ở môi trường test.']},
+ {n:'App làm giao dịch',tag:'Ngân hàng',t:'App ngân hàng làm giao dịch thật',d:['Game gọi app mở màn thanh toán hóa đơn. Người dùng xác nhận bằng PIN hoặc vân tay như mọi lần; giao dịch đi thẳng từ app tới core ngân hàng, vòng ngoài server game.'],pk:[['game','bankapp','req','mở màn hóa đơn',0],['bankapp','core','bank','thanh toán hóa đơn',900],['core','bankapp','res','thành công',2600],['bankapp','game','res','quay lại game',3500]],note:['Game không thấy','Số tiền, số tài khoản, nhà cung cấp hóa đơn: game không cần và không nhận.']},
+ {n:'Ngân hàng báo',tag:'Ngân hàng',t:'Core báo sang server game',d:['Ngay khi giao dịch thành công, server ngân hàng gửi một sự kiện có chữ ký số sang Bộ nhận sự kiện. Chỉ đủ thông tin để tính thưởng.'],pk:[['core','evt','bank','transaction.completed',0]],code:'POST /v1/partner/bank/events\nX-Signature: sha256=9c1e…\n{ "eventId": "evt_01JF8K2", "eventType": "transaction.completed",\n  "bankUserRef": "u_7f3a9c", "intentId": "int_5521",\n  "transactionType": "bill", "reference": "FT2635xxxx81" }'},
+ {n:'Lọc, chống trùng',tag:'Server',t:'Kiểm tra trước khi thưởng',d:['Kiểm chữ ký, xem eventId đã xử lý chưa, đúng loại được thưởng, người chơi còn lượt hôm nay không (3 lượt mỗi loại).','Ngân hàng gửi lại cùng sự kiện vì lỗi mạng cũng không bị cộng hai lần.'],pk:[['evt','redis','req','eventId đã xử lý?',0],['redis','evt','res','chưa',1000]],fx:[['evt','chữ ký hợp lệ · còn 3 lượt',1900]]},
+ {n:'Cộng thưởng',tag:'Server',t:'Cộng thưởng trong một lần ghi',d:['Hóa đơn: +5 thể lực, Dầu đèn 5 phút, bùa Đá Hóa Đơn cho cục quặng kế tiếp (tối đa giữ 3 bùa), mở khóa ngay Đá Quà đang chờ hóa đơn, tiến độ nhiệm vụ, +5 điểm mùa, sức góp Mạch Vàng nếu đang có.','Tất cả trong một giao dịch cơ sở dữ liệu: đủ hết hoặc không gì cả.'],pk:[['evt','api','req','áp thưởng bill',0],['api','redis','req','lượt hôm nay +1',1000],['api','pg','req','sổ cái',1900],['api','rwd','req','mở khóa Đá Quà',2700]],fx:[['api','+5 thể lực · Dầu đèn · bùa',1500]],kpi:{'Lượt hóa đơn':'còn 2 / 3','Thể lực':'17','Dầu đèn':'5:00','Bùa ngân hàng':'1'},code:'ledger\n  stamina      +5     reason tx:bill  evt_01JF8K2\n  buff.oil     +300s\n  bankCharm    +bill\n  giftStone 17 unlockAt = now\n  quest tx_bill +1 · season +5'},
+ {n:'Báo về game',tag:'Realtime',t:'Game hiện hiệu ứng nhận thưởng',d:['Tin bank.rewarded được đẩy xuống game đang mở. Nếu lúc đó rớt mạng, game hỏi lại GET /v1/bank/intents/int_5521 khi kết nối lại.'],pk:[['api','rt','req','bank.rewarded',0],['rt','game','push','bank.rewarded',900]],code:'{ "channel": "player", "type": "bank.rewarded",\n  "data": { "intentId": "int_5521", "rewarded": true,\n    "rewards": [ { "text": "+5 thể lực" }, { "text": "Dầu đèn 5 phút" },\n                 { "text": "Bùa Đá Hóa Đơn (khối kế tiếp)" } ] } }'},
+ {n:'Hết lượt',tag:'Server',t:'Lượt thứ 4 trong ngày',d:['Giao dịch vẫn thành công và vẫn được ghi nhận cho nhiệm vụ và Mạch Vàng, nhưng không có thể lực, buff, bùa, điểm mùa. Game báo "Hết lượt thưởng hôm nay".'],pk:[['core','evt','bank','bill (lần 4)',0],['evt','api','req','ghi nhận',900],['api','rt','req','rewarded: false',1700],['rt','game','push','hết lượt hôm nay',2500]],kpi:{'Lượt hóa đơn':'còn 0 / 3'}}
+]},
+{g:3,id:'loai-giao-dich',n:'6 loại giao dịch',sum:'Mỗi loại cho thưởng gì',d:'Sáu giao dịch có thưởng trong game. Lượt thưởng 3 lần mỗi loại mỗi ngày; mỗi lượt có thưởng +5 điểm mùa.',kpi:[['Thể lực','10'],['Kíp nổ','0'],['Bùa','0'],['Thợ thuê','0']],steps:[
+ {n:'Quét QR',tag:'Ngân hàng',t:'Quét QR thanh toán',d:['+5 thể lực, +1 Kíp nổ, bùa Quặng QR. Nếu chuỗi điểm danh vừa đứt (chuỗi cũ từ 2 ngày) thì cứu chuỗi. Mạch Vàng: 600 sức. Đá Quà gắn QR khóa 15 phút.'],pk:[['core','evt','bank','qr',0],['evt','api','req','áp thưởng',900]],fx:[['api','+5 · Kíp nổ · bùa QR · cứu chuỗi',1600]],kpi:{'Thể lực':'15','Kíp nổ':'1','Bùa':'1'}},
+ {n:'Chuyển khoản',tag:'Ngân hàng',t:'Chuyển khoản',d:['+5 thể lực, Máy dò 2 phút, bùa Mạch Chuyển Khoản. Mạch Vàng: 700 sức. Đá Quà gắn chuyển khoản khóa 20 phút.'],pk:[['core','evt','bank','transfer',0],['evt','api','req','áp thưởng',900]],fx:[['api','+5 · Máy dò · bùa',1600]],kpi:{'Thể lực':'20','Bùa':'2'}},
+ {n:'Hóa đơn',tag:'Ngân hàng',t:'Thanh toán hóa đơn',d:['+5 thể lực, Dầu đèn 5 phút, bùa Đá Hóa Đơn. Mạch Vàng: 500 sức. Đá Quà gắn hóa đơn khóa 25 phút.'],pk:[['core','evt','bank','bill',0],['evt','api','req','áp thưởng',900]],fx:[['api','+5 · Dầu đèn · bùa',1600]],kpi:{'Thể lực':'25','Bùa':'3'}},
+ {n:'Tiết kiệm',tag:'Ngân hàng',t:'Gửi tiết kiệm',d:['+8 thể lực, bùa Ngọc Tiết Kiệm (nếu còn chỗ, tối đa 3 bùa), mở hoặc nâng đội thợ thuê. Mạch Vàng: 1.000 / 1.900 / 2.800 sức theo gói 5tr / 20tr / 50tr. Đá Quà gắn tiết kiệm khóa 30 phút.'],pk:[['core','evt','bank','savings · p20',0],['evt','api','req','áp thưởng',900]],fx:[['api','+8 · đội 4 thợ · bùa đầy',1600]],kpi:{'Thể lực':'33','Thợ thuê':'4'},note:['Bùa tối đa 3','Đã giữ 3 bùa thì giao dịch không thêm bùa nữa; các thưởng khác vẫn có.']},
+ {n:'Mời bạn',tag:'Ngân hàng',t:'Mời bạn bè',d:['+10 thể lực, Đồng đội đào cùng 10 phút. Mạch Vàng: 800 sức. Sự kiện đến khi ngân hàng xác nhận lời mời thành công (điều kiện do ngân hàng quy định).'],pk:[['core','evt','bank','invite.completed',0],['evt','api','req','áp thưởng',900]],fx:[['api','+10 · Đồng đội 10 phút',1600]],kpi:{'Thể lực':'43'}},
+ {n:'Nạp điện thoại',tag:'Ngân hàng',t:'Nạp tiền điện thoại',d:['+10 thể lực. Mạch Vàng: 300 sức. Đây là giao dịch nhỏ, dễ làm nhất, phù hợp làm gợi ý khi người chơi hết thể lực.'],pk:[['core','evt','bank','topup',0],['evt','api','req','áp thưởng',900]],fx:[['api','+10 thể lực',1600]],kpi:{'Thể lực':'53'},code:'qr        +5  tnt 1  · charm qr       · boss 600  · lock 15\ntransfer  +5  scanner 120s · charm transfer · boss 700 · lock 20\nbill      +5  oil 300s · charm bill     · boss 500  · lock 25\nsavings   +8  crew      · charm savings · boss 1000–2800 · lock 30\ninvite   +10  friend 600s                · boss 800\ntopup    +10                              · boss 300'}
+]},
+{g:3,id:'nhiem-vu-bank',n:'Nhiệm vụ ngân hàng',sum:'Từ nhận nhiệm vụ đến rương ngày',d:'Nhiệm vụ ngày nhóm ngân hàng: người chơi nhìn thấy nhiệm vụ, làm giao dịch thật, server tự cộng tiến độ khi ngân hàng xác nhận.',kpi:[['Nhiệm vụ ngân hàng','0 / 2'],['Nhiệm vụ xong','2 / 3'],['Điểm mùa','85'],['Thể lực','14']],steps:[
+ {n:'Nhận nhiệm vụ',tag:'Server',t:'Nhiệm vụ ngân hàng hôm nay',d:['Lúc sang ngày, server bốc 1 nhiệm vụ trong nhóm ngân hàng: Quét QR 1 lần, Quét QR 2 lần, Chuyển khoản 1 lần, Thanh toán 1 hóa đơn, hoặc Gửi tiết kiệm. Thưởng nhóm: +10 thể lực, +1 vía.'],pk:[['game','api','req','GET /v1/player/state',0],['api','game','res','quests[1] · Quét QR 2 lần',1200]],code:'{ "group": "bank", "key": "tx_qr", "goal": 2,\n  "text": "Quét QR 2 lần", "transaction": "qr", "progress": 0, "claimed": false }'},
+ {n:'Bấm Làm ngay',tag:'Server',t:'Từ màn Hôm nay đi thẳng tới giao dịch',d:['Ở màn Hôm nay, nhiệm vụ ngân hàng có nút Làm ngay: game tạo intent Quét QR như khi bấm ở Quầy.'],pk:[['game','api','req','POST /v1/bank/intents · qr',0],['api','game','res','intentId',1000]]},
+ {n:'Giao dịch lần 1',tag:'Ngân hàng',t:'Quét QR lần 1',d:['App mở màn quét QR, người dùng thanh toán. Ngân hàng báo sang server game.'],pk:[['game','bankapp','req','mở quét QR',0],['bankapp','core','bank','thanh toán QR',800],['core','evt','bank','transaction.completed',2400]]},
+ {n:'Cộng tiến độ',tag:'Server',t:'Server cộng tiến độ nhiệm vụ',d:['Cùng lần áp thưởng giao dịch, server cộng tiến độ cho mọi nhiệm vụ có key tx_qr. Người chơi không cần báo gì; tiến độ đến từ chính sự kiện ngân hàng.'],pk:[['evt','api','req','tx:qr',0],['api','pg','req','progress 1 / 2',900],['api','rt','req','player.patch',1700],['rt','game','push','tiến độ 1 / 2',2500]],kpi:{'Nhiệm vụ ngân hàng':'1 / 2','Thể lực':'19'}},
+ {n:'Giao dịch lần 2',tag:'Ngân hàng',t:'Quét QR lần 2: xong nhiệm vụ',d:['Lần thứ hai hoàn thành nhiệm vụ. Game hiện "Xong nhiệm vụ · bấm Nhận ở màn Hôm nay".'],pk:[['core','evt','bank','qr (lần 2)',0],['evt','api','req','tx:qr',900],['rt','game','push','xong nhiệm vụ',2000]],kpi:{'Nhiệm vụ ngân hàng':'2 / 2','Thể lực':'24'}},
+ {n:'Nhận thưởng',tag:'Server',t:'Nhận thưởng nhiệm vụ',d:['Người chơi bấm Nhận. Server kiểm đủ tiến độ và chưa nhận: +10 thể lực, +1 vía, +15 điểm mùa.'],pk:[['game','api','req','daily.claim_quest · 1',0],['api','pg','req','claimed',900],['api','game','res','+10 thể lực · +1 vía',1800]],kpi:{'Nhiệm vụ xong':'3 / 3','Điểm mùa':'100','Thể lực':'34'}},
+ {n:'Rương ngày',tag:'Server',t:'Đủ 3 nhiệm vụ: mở Rương ngày',d:['Cả 3 nhiệm vụ đã nhận thưởng thì mở được Rương ngày: +12 thể lực, +100 sao, +1 mẫu khoáng, +25 điểm mùa.'],pk:[['game','api','req','daily.claim_chest',0],['api','game','res','+12 · +100 sao · mẫu',1200]],kpi:{'Điểm mùa':'125','Thể lực':'46'},note:['Ba nhóm, một nhịp','Đào + ngân hàng + xã hội: rương ngày buộc người chơi chạm cả ba mảng mỗi ngày, trong đó có một giao dịch thật.']}
+]},
+{g:3,id:'tho-thue',n:'Thợ thuê',sum:'Tiết kiệm → đào cả khi tắt app',d:'Gửi tiết kiệm mở đội thợ đào hộ. Quặng được tính khi người chơi quay lại, không chạy nền.',kpi:[['Tiết kiệm','0đ'],['Số thợ','0'],['Kho','0 / 0'],['Tốc độ','—']],steps:[
+ {n:'Gửi tiết kiệm',tag:'Ngân hàng',t:'Gửi 20 triệu kỳ hạn 6 tháng',d:['Người dùng gửi tiết kiệm trong app. Core báo số dư tiết kiệm mới sang Bộ nhận sự kiện.'],pk:[['bankapp','core','bank','gửi 20 triệu · 6 tháng',0],['core','evt','bank','savings.balance_changed',1800]],code:'{ "eventType": "savings.balance_changed",\n  "savings": { "packageId": "p20", "amount": 20000000, "termMonths": 6, "balance": 20000000 } }'},
+ {n:'Lên hạng đội',tag:'Server',t:'Đội thợ theo số dư',d:['Từ 1đ: 1 thợ, kho 4 · từ 5 triệu: 2 thợ, kho 8 · từ 20 triệu: 4 thợ, kho 16 · từ 50 triệu: 8 thợ, kho 30. Kỳ hạn 1 / 6 / 12 tháng: 30 / 20 / 15 giây một quặng; 6 tháng +25% quặng hiếm, 12 tháng +40%. Số dư từ 50 triệu mở danh hiệu Đại Gia Tiết Kiệm.'],pk:[['evt','api','req','balance 20.000.000',0],['api','pg','req','đội 4 thợ · kho 16',900],['api','rt','req','player.patch',1700],['rt','game','push','đội thợ mới',2500]],kpi:{'Tiết kiệm':'20.000.000đ','Số thợ':'4','Kho':'0 / 16','Tốc độ':'20 giây'}},
+ {n:'Tắt app',tag:'Server',t:'Đào khi tắt app',d:['Hôm sau mở game, lúc đọc trạng thái server tính: số quặng = min(sức chứa, thời gian vắng ÷ tốc độ), quay loại quặng theo trọng số tầng 2 cộng phần tăng hiếm.'],pk:[['game','api','req','GET /v1/player/state',0],['api','game','res','kho 16 / 16 · đầy',2200]],fx:[['api','min(16, 8 giờ ÷ 20 s)',1000]],kpi:{'Kho':'16 / 16'}},
+ {n:'Kho đầy',tag:'Điện thoại',t:'Báo kho đầy',d:['Menu phải hiện dấu "!" ở Thợ thuê khi kho đầy, vì thợ ngừng đào cho tới khi thu.'],pk:[['api','game','res','kho 16 / 16',0]],fx:[['game','Thợ thuê · !',1300]]},
+ {n:'Thu quặng',tag:'Server',t:'Thu quặng về túi',d:['Bấm Thu quặng ở Văn Phòng Thợ Thuê: quặng vào túi, +50% sao và kinh nghiệm như tự đào, 8% mỗi quặng ra mẫu khoáng, tính cho nhiệm vụ "Thu quặng từ Thợ thuê".'],pk:[['game','api','req','crew.collect',0],['api','pg','req','sổ cái',900],['api','game','res','+16 quặng · +108 sao',1800]],kpi:{'Kho':'0 / 16'},code:'{ "collected": { "coal": 7, "iron": 6, "gold": 2, "crystal": 1 },\n  "stars": 108, "xp": 55 }'}
+]},
+{g:3,id:'da-qua',n:'Đá Quà → chi trả',sum:'Nguồn, khóa, đập, chi, đối soát',d:'Chỗ duy nhất game tạo ra tiền thật. Quay quà, giữ ngân sách và gửi lệnh chi đều nằm ở Dịch vụ phần thưởng.',kpi:[['Đá Quà','0'],['Ví quà','0đ'],['Trạng thái chi','—'],['Ngân sách hôm nay','còn']],steps:[
+ {n:'Nguồn rơi',tag:'Phần thưởng',t:'Đá Quà đến từ đâu',d:['Đập Vàng (12%) hoặc Pha lê (30%), nhân hệ số tầng · đập quặng ngân hàng (chắc chắn) · điểm danh ngày 7 · thẻ mùa cấp 4, 8, 10 · bộ Ngân hàng, bộ Huyền thoại · Mạch Vàng hạng 2–3 · đào thông Sập hầm.'],pk:[['api','rwd','req','tạo Đá Quà',0],['rwd','pg','req','lưu, quà giữ kín',900],['api','game','res','Đá Quà #17',1800]],kpi:{'Đá Quà':'1'},code:'{ "id": 17, "transaction": "bill", "source": "ore",\n  "bornAt": 1797300012000, "unlockAt": 1797301512000 }\n// "prize" không gửi xuống game'},
+ {n:'Khóa',tag:'Phần thưởng',t:'Khóa theo loại giao dịch',d:['Mỗi viên gắn ngẫu nhiên 1 loại giao dịch: QR khóa 15 phút, Chuyển khoản 20, Hóa đơn 25, Tiết kiệm 30. Làm đúng giao dịch đó thì mở ngay; không thì chờ hết giờ.'],pk:[['game','api','req','GET /v1/player/state',0],['api','game','res','#17 · unlockAt',1100]],fx:[['game','#17 · Hóa đơn · 25:00',2100]]},
+ {n:'Mở bằng giao dịch',tag:'Ngân hàng',t:'Thanh toán hóa đơn để mở ngay',d:['Sự kiện hóa đơn đến, server tìm viên đá đầu tiên đang khóa cùng loại và đặt unlockAt = bây giờ.'],pk:[['core','evt','bank','bill',0],['evt','api','req','áp thưởng',900],['rt','game','push','Đá Quà #17 sẵn sàng',1800]]},
+ {n:'Đập',tag:'Phần thưởng',t:'Đập đá, server quay quà',d:['Chỉ đập được ở Trạm xuất phát. Dịch vụ phần thưởng quay theo bảng chỉ server biết, kiểm ngân sách quà hôm nay.'],pk:[['game','api','req','gift_stone.open #17',0],['api','rwd','req','quay quà',900],['rwd','redis','req','ngân sách hôm nay',1800],['redis','rwd','res','còn',2700]],fx:[['rwd','bảng quay chỉ server',3300]],code:'// Bảng quay trong demo (MtCore.rollGeode)\n0.00–0.30  vé thời trang 1–3\n0.30–0.58  hoàn tiền = nửa giá trị gốc (tối thiểu 5.000đ)\n0.58–0.88  giữ nguyên quà gốc\n0.88–0.97  voucher 100.000đ\n0.97–1.00  hoàn tiền 200.000đ'},
+ {n:'Ghi ví',tag:'Phần thưởng',t:'Ghi vào Ví quà, chờ chi',d:['Quà ra hoàn tiền 20.000đ. Ghi một dòng ví trạng thái chờ chi, trả kết quả để game diễn cảnh đập. Ra vé thì cộng vé ngay, không cần chi trả.'],pk:[['rwd','pg','req','ví · pending',0],['rwd','api','res','cash 20.000đ',900],['api','game','res','Hoàn tiền 20.000đ',1800]],kpi:{'Đá Quà':'0','Ví quà':'20.000đ','Trạng thái chi':'chờ chi'}},
+ {n:'Chi trả',tag:'Ngân hàng',t:'Gửi lệnh chi sang ngân hàng',d:['Dịch vụ phần thưởng gửi lệnh chi. Mỗi lệnh có payoutId duy nhất; gửi lại không bị chi hai lần.'],pk:[['rwd','pay','bank','rewardPayout · po_000123',0],['pay','rwd','res','accepted · bankRef',1800],['rwd','pg','req','ví · paid',2700],['rt','game','push','đã trả',3500]],kpi:{'Trạng thái chi':'đã trả'},code:'{ "payoutId": "po_000123", "bankUserRef": "u_7f3a9c",\n  "prize": { "kind": "cash", "value": 20000 }, "giftStoneId": 17 }'},
+ {n:'Lỗi & đối soát',tag:'Phần thưởng',t:'Chi lỗi, hết ngân sách, đối soát',d:['Ngân hàng lỗi hoặc không phản hồi: giữ trạng thái chờ, gửi lại cùng payoutId theo lịch. Hết ngân sách ngày: bảng quay chỉ còn vé thời trang. Cuối ngày đối soát danh sách lệnh chi với ngân hàng.'],pk:[['rwd','pay','bank','po_000124',0],['pay','rwd','err','timeout',1600],['rwd','pay','bank','po_000124 (gửi lại)',2600]],kpi:{'Ngân sách hôm nay':'còn 12%'}}
+]},
+// ================= XÃ HỘI & SỰ KIỆN =================
+{g:4,id:'xa-hoi',n:'Thợ NPC & Cổ vũ',sum:'Tim, hype, xin vía, tặng vía',d:'Thợ NPC (bot) làm Trạm xuất phát đông vui. Tương tác với họ cho sao, vía và tính nhiệm vụ xã hội.',kpi:[['Sao','420'],['Vía','2'],['Nhiệm vụ xã hội','0 / 2']],steps:[
+ {n:'Danh sách bot',tag:'Server',t:'Server cấp danh sách thợ NPC',d:['9 bot mang SĐT giả đã che số, danh hiệu, mũ, số sao. Server giữ danh sách để mọi người thấy cùng nhóm và bot có mặt đúng trên bảng xếp hạng.'],pk:[['game','api','req','GET /v1/bots',0],['api','game','res','9 thợ NPC',1100]]},
+ {n:'Thả tim',tag:'Server',t:'Thả tim',d:['Đứng gần thợ NPC, bấm Thả tim. +2 sao, tính nhiệm vụ "Thả tim 2 thợ mỏ". Mỗi thợ có thời gian chờ trước khi thả tiếp.'],pk:[['game','api','req','social.act · heart',0],['api','game','res','+2 sao',1100]],kpi:{'Sao':'422','Nhiệm vụ xã hội':'1 / 2'}},
+ {n:'Hype',tag:'Server',t:'Hype',d:['+3 sao, tính nhiệm vụ "Hype 1 thợ mỏ". Thợ NPC phản hồi bằng bong bóng chữ (chạy trên máy).'],pk:[['game','api','req','social.act · hype',0],['api','game','res','+3 sao',1100]],kpi:{'Sao':'425','Nhiệm vụ xã hội':'2 / 2'}},
+ {n:'Xin vía',tag:'Server',t:'Xin vía',d:['40% nhận +1 vía; nếu thợ đó vừa đào được quặng hiếm trong 30 giây thì chắc chắn được "vía đỏ". Server quyết tỉ lệ.'],pk:[['game','api','req','social.act · ask_luck',0],['api','game','res','+1 vía đỏ',1100]],kpi:{'Vía':'3'}},
+ {n:'Tặng vía',tag:'Server',t:'Bot xin vía, người chơi tặng',d:['Thỉnh thoảng bot xin vía. Người chơi bấm Tặng: +3 sao, tính nhiệm vụ "Tặng vía 1 thợ mỏ".'],pk:[['game','api','req','social.act · gift_luck',0],['api','game','res','+3 sao',1100],['api','rt','req','feed',1500],['rt','crowd','push','LIVE: tặng vía',2300]],kpi:{'Sao':'428'}}
+]},
+{g:4,id:'mach-vang',n:'Mạch Vàng',sum:'Cả server cùng đào một khối',d:'Một thanh máu cho cả server, ai cũng góp được bằng nhát cuốc hoặc giao dịch, chốt thưởng theo mức góp.',kpi:[['Máu Mạch Vàng','—'],['Bạn góp','0'],['Hạng của bạn','—'],['Thời gian','180 giây']],steps:[
+ {n:'Mở sự kiện',tag:'Lập lịch',t:'Bộ lập lịch mở Mạch Vàng',d:['Đúng giờ trong lịch (12h và 20h), Bộ lập lịch tạo Mạch Vàng 10.000 máu trong Redis và phát tin cho mọi người đang online.'],pk:[['sch','redis','req','tạo · 10.000 máu',0],['sch','rt','req','event.started',900],['rt','game','push','Mạch Vàng xuất hiện',1800],['rt','crowd','push','Mạch Vàng xuất hiện',1800]],kpi:{'Máu Mạch Vàng':'10.000'}},
+ {n:'Cùng đào',tag:'Server',t:'Mọi người cùng đào',d:['Mỗi người gửi nhát cuốc kèm mã sự kiện. Server trừ máu chung và cộng phần góp từng người trong Redis; nhát đầu tính nhiệm vụ "Góp sức đào Mạch Vàng".'],pk:[['game','api','req','event.hit · 12 nhát',0],['crowd','api','req','event.hit',300],['api','redis','req','trừ máu, cộng phần góp',1300]],kpi:{'Máu Mạch Vàng':'7.920','Bạn góp':'60'}},
+ {n:'Giao dịch góp sức',tag:'Ngân hàng',t:'Quét QR = 600 sức',d:['Giao dịch trong lúc sự kiện chạy cũng góp sức. Kíp nổ góp 1.500.'],pk:[['core','evt','bank','qr',0],['evt','api','req','tx:qr',900],['api','redis','req','góp +600',1800]],kpi:{'Máu Mạch Vàng':'6.150','Bạn góp':'660'}},
+ {n:'Thanh máu',tag:'Realtime',t:'Cập nhật theo nhịp',d:['Cổng realtime đọc máu từ Redis và đẩy theo nhịp cố định (đề xuất 1–2 giây), không đẩy theo từng nhát của từng người.'],pk:[['redis','rt','res','máu 6.150',0],['rt','game','push','event.update',900],['rt','crowd','push','event.update',900]],code:'{ "channel": "event.golden_vein", "seq": 88, "type": "event.update",\n  "data": { "hp": 6150, "myContribution": 660, "myTier": 1 } }'},
+ {n:'Chốt thưởng',tag:'Phần thưởng',t:'Hết máu: chốt và phát thưởng',d:['Góp từ 1: +10 thể lực, +50 sao, 3% ra mũ. Từ 1.000: thêm Đá Quà 20.000đ, 6% mũ. Từ 2.500: Đá Quà voucher 50.000đ, mẫu khoáng, 12% mũ, danh hiệu Thợ Săn Mạch Vàng. Thắng +20 điểm mùa.'],pk:[['sch','rwd','req','chia hạng',0],['rwd','pg','req','phát thưởng',900],['rt','game','push','event.ended · hạng 1',1800],['rt','crowd','push','event.ended',1800]],kpi:{'Máu Mạch Vàng':'0','Hạng của bạn':'1 (≥ 1)'}},
+ {n:'Mạch chìm',tag:'Lập lịch',t:'Hết 180 giây mà còn máu',d:['Mạch Vàng chìm. Ai đã góp sức nhận quà an ủi +5 thể lực.'],pk:[['sch','redis','req','hết giờ',0],['rt','game','push','Mạch Vàng chìm · +5',1000]]}
+]},
+{g:4,id:'sap-ham',n:'Sập hầm',sum:'Cộng đồng đào thông để mở tầng',d:'Đống đá chắn cuối nhánh Đông. Cả cộng đồng cùng đào; đào thông thì mở tầng mới cho mọi người.',kpi:[['Sập hầm','#1'],['Còn phải đào','—'],['Bạn góp','0'],['Tầng mở chung','1, 2']],steps:[
+ {n:'Xuất hiện',tag:'Lập lịch',t:'Sập hầm mới',d:['Bộ lập lịch tạo đống đá 30.000 máu. Tin báo tới mọi người: "Sập hầm mới ở cuối nhánh Đông!".'],pk:[['sch','redis','req','tạo · 30.000',0],['sch','rt','req','event.started',900],['rt','game','push','Sập hầm mới',1800],['rt','crowd','push','Sập hầm mới',1800]],kpi:{'Còn phải đào':'100%'}},
+ {n:'Cùng đào',tag:'Server',t:'Cộng đồng cùng đào',d:['Nhát của người chơi trừ vào đống đá và cộng phần góp. Trong demo, cộng đồng giả lập đào thêm khoảng 12 máu mỗi giây; bản thật là người chơi thật.'],pk:[['game','api','req','event.hit',0],['crowd','api','req','event.hit',300],['api','redis','req','trừ máu',1300],['rt','game','push','còn 27%',2300]],kpi:{'Còn phải đào':'27%','Bạn góp':'340'}},
+ {n:'Đào thông',tag:'Phần thưởng',t:'Đào thông: mở tầng cho mọi người',d:['Sập hầm #1 thông mở tầng 3, #2 mở tầng 4 (vẫn cần đủ cấp). Ai góp sức: +200 sao, Đá Quà voucher 50.000đ, 15% ra mũ, danh hiệu Người Khai Hoang.'],pk:[['api','redis','req','cavesCleared = 1',0],['api','rwd','req','phát thưởng',900],['rt','game','push','tầng 3 đã mở',1800],['rt','crowd','push','tầng 3 đã mở',1800]],kpi:{'Còn phải đào':'0%','Tầng mở chung':'1, 2, 3'}},
+ {n:'Lần kế tiếp',tag:'Lập lịch',t:'Hẹn Sập hầm kế tiếp',d:['Demo hẹn sau 120 giây. Bản thật đặt theo lịch vận hành.'],pk:[['sch','redis','req','caveNextAt',0],['sch','rt','req','event.scheduled',900],['rt','game','push','Sập hầm #2 sắp tới',1800],['rt','crowd','push','Sập hầm #2 sắp tới',1800]],kpi:{'Sập hầm':'#2'}}
+]},
+{g:4,id:'gio-vang',n:'Giờ Vàng',sum:'Quặng hiếm ×2 trong 40 giây',d:'Cờ thời gian dùng chung: trong lúc bật, tỉ lệ quặng hóa hiếm gấp đôi cho mọi người.',kpi:[['Giờ Vàng','tắt'],['Tỉ lệ hóa hiếm','8%']],steps:[
+ {n:'Bật',tag:'Lập lịch',t:'Bật Giờ Vàng',d:['Demo bật mỗi 150 giây, kéo dài 40 giây. Bộ lập lịch đặt cờ trong Redis và phát tin.'],pk:[['sch','redis','req','goldenHour = on',0],['sch','rt','req','event.started',800],['rt','game','push','Giờ Vàng 40 giây',1600],['rt','crowd','push','Giờ Vàng',1600]],kpi:{'Giờ Vàng':'0:40'}},
+ {n:'Đào',tag:'Server',t:'Đào trong Giờ Vàng',d:['Mỗi lần quay hóa hiếm, server đọc cờ Giờ Vàng và nhân tỉ lệ ×2.'],pk:[['game','api','req','mine.reveal',0],['api','redis','req','Giờ Vàng?',800],['redis','api','res','bật',1600],['api','game','res','hóa thành Vàng!',2600]],kpi:{'Tỉ lệ hóa hiếm':'16%'}},
+ {n:'Tắt',tag:'Lập lịch',t:'Tắt Giờ Vàng',d:['Hết giờ, cờ tự hết hạn; game nhận event.ended và tắt hiệu ứng.'],pk:[['rt','game','push','event.ended',0]],kpi:{'Giờ Vàng':'tắt','Tỉ lệ hóa hiếm':'8%'}}
+]},
+{g:4,id:'xep-hang',n:'Xếp hạng tuần',sum:'Sao tuần, top 10, chốt tuần',d:'Bảng xếp hạng theo tổng sao trong tuần, có cả bot. Cộng trong Redis, chốt cuối tuần.',kpi:[['Hạng','#2'],['Sao tuần','10.191'],['Thiếu so với #1','172']],steps:[
+ {n:'Cộng sao',tag:'Server',t:'Mỗi lần có sao, cộng vào bảng tuần',d:['Mọi nguồn sao (đào, thu thợ, cổ vũ, sự kiện, rương) cộng thêm vào bảng tuần trong Redis.'],pk:[['api','redis','req','ZINCRBY +200',0]],kpi:{'Sao tuần':'10.391','Hạng':'#1','Thiếu so với #1':'0'}},
+ {n:'Xem bảng',tag:'Server',t:'Xem top 10',d:['Menu phải hiện hạng của mình; bấm để xem top 10 và số sao còn thiếu so với người phía trên.'],pk:[['game','api','req','GET /v1/leaderboard/weekly',0],['api','redis','req','top 10 + hạng của tôi',900],['api','game','res','top 10',1800]]},
+ {n:'Lên hạng',tag:'Realtime',t:'Báo lên / xuống hạng',d:['Hạng đổi thì đẩy tin cho người liên quan: "Bạn vừa lên #1!".'],pk:[['api','rt','req','leaderboard.update',0],['rt','game','push','lên #1',900],['rt','crowd','push','xuống #2',900]]},
+ {n:'Chốt tuần',tag:'Lập lịch',t:'Chốt tuần',d:['Bộ lập lịch chốt bảng, lưu kết quả, phát thưởng tuần (chưa chốt trong demo) và mở bảng tuần mới.'],pk:[['sch','redis','req','chốt 2026-W51',0],['sch','pg','req','lưu kết quả',900],['sch','rwd','req','thưởng tuần',1700]],kpi:{'Sao tuần':'0'},note:['Cần chốt','Thưởng tuần cho top 10 chưa có trong demo.']}
+]},
+// ================= ĐỊNH KỲ & VẬN HÀNH =================
+{g:5,id:'diem-danh',n:'Điểm danh & thẻ mùa',sum:'Chuỗi 7 ngày, ca sáng, mùa',d:'Ba nhịp giữ chân: điểm danh hằng ngày, ca sáng, thẻ mùa miễn phí theo tháng.',kpi:[['Chuỗi','6 ngày'],['Điểm mùa','240'],['Cấp thẻ mùa','4 / 10'],['Đá Quà','0']],steps:[
+ {n:'Điểm danh',tag:'Server',t:'Điểm danh ngày',d:['Ngày 1 +10 thể lực · N2 +1 vía, +30 sao · N3 +15 · N4 +2 vía · N5 +20, +80 sao · N6 +1 Kíp nổ, +100 sao · N7 Đá Quà voucher 50.000đ, +150 sao. Lặp vòng sau ngày 7.'],pk:[['game','api','req','daily.claim_checkin',0],['api','game','res','N6 · Kíp nổ · +100 sao',1100]]},
+ {n:'Ngày 7',tag:'Phần thưởng',t:'Ngày 7: Đá Quà',d:['Hôm sau, chuỗi đủ 7: server tạo Đá Quà voucher 50.000đ qua Dịch vụ phần thưởng.'],pk:[['game','api','req','daily.claim_checkin',0],['api','rwd','req','Đá Quà',900],['api','game','res','Đá Quà · +150 sao',1800]],kpi:{'Chuỗi':'7 ngày','Đá Quà':'1'}},
+ {n:'Đứt chuỗi',tag:'Server',t:'Bỏ một ngày: đứt chuỗi',d:['Không vào game một ngày thì chuỗi về 1. Nếu chuỗi cũ từ 2 ngày trở lên, server đánh dấu có thể cứu.'],pk:[['game','api','req','GET /v1/player/state',0],['api','pg','req','streak = 1',1000],['api','game','res','chuỗi đứt · cứu được',2000]],fx:[['api','streak 1 · streakBroken',1400]],kpi:{'Chuỗi':'1 ngày (cứu được)'}},
+ {n:'Cứu chuỗi',tag:'Ngân hàng',t:'Quét QR để cứu chuỗi',d:['Một lần Quét QR có thưởng trong ngày đó khôi phục chuỗi cũ + 1. Đây là cách biến điểm danh thành lý do làm giao dịch.'],pk:[['core','evt','bank','qr',0],['evt','api','req','tx:qr',900],['api','game','res','đã cứu chuỗi 8 ngày',1800]],kpi:{'Chuỗi':'8 ngày'}},
+ {n:'Ca sáng',tag:'Server',t:'Ca sáng',d:['Mỗi ngày nhận một lần +5 thể lực ở màn Hôm nay.'],pk:[['game','api','req','daily.claim_morning',0],['api','game','res','+5 thể lực',1000]]},
+ {n:'Điểm mùa',tag:'Server',t:'Tích điểm mùa',d:['Giao dịch có thưởng +5 · quặng hiếm +2 · quay mũ +2 · nhận nhiệm vụ +15 · rương ngày +25 · thắng Mạch Vàng +20. Mỗi 50 điểm lên một cấp thẻ mùa.'],pk:[['game','api','req','daily.claim_quest',0],['api','pg','req','season_point +15',1000],['api','game','res','lên cấp thẻ mùa 5',2000]],fx:[['api','240 + 15 = 255 → cấp 5',1400]],kpi:{'Điểm mùa':'255','Cấp thẻ mùa':'5 / 10'}},
+ {n:'Nhận thẻ mùa',tag:'Server',t:'Nhận quà thẻ mùa',d:['10 cấp: 10 thể lực · 2 vía · 1 Kíp nổ · Đá Quà 20.000đ · 200 sao · 20 thể lực · 3 vía · Đá Quà voucher 50.000đ · 2 Kíp nổ · Đá Quà voucher 100.000đ và danh hiệu Huyền Thoại Mùa 1. Không bán bằng tiền thật; sang tháng mới mở mùa mới.'],pk:[['game','api','req','season.claim · 4',0],['api','game','res','+200 sao',1100]]}
+]},
+{g:5,id:'van-hanh',n:'Vận hành & sự cố',sum:'Đổi cấu hình, rớt mạng, lệch dữ liệu',d:'Những gì xảy ra ngoài vòng chơi bình thường: đổi luật chơi không cần phát hành, mất mạng, dữ liệu lệch, đo lường đợt test.',kpi:[['Cấu hình','2026.12.16'],['Mạng','ổn'],['stateVersion','41']],steps:[
+ {n:'Đổi cấu hình',tag:'Vận hành',t:'Đổi luật chơi không cần phát hành',d:['Đội vận hành tăng thưởng dịp Tết trong công cụ quản trị. Game service lưu phiên bản cấu hình mới; game nhận khi vào lại (ETag đổi) hoặc qua tin config.updated.'],fx:[['api','configVersion 2026.12.20-tet',0]],pk:[['api','pg','req','lưu cấu hình mới',600],['api','rt','req','config.updated',1400],['rt','game','push','tải lại cấu hình',2200],['game','api','req','GET /v1/config',3000],['api','game','res','200 · bản mới',3800]],kpi:{'Cấu hình':'2026.12.20-tet'}},
+ {n:'Rớt mạng',tag:'Server',t:'Gửi lại lệnh khi rớt mạng',d:['Lệnh gửi đi nhưng mất phản hồi. Game gửi lại đúng lệnh đó với cùng commandId; server nhận ra đã xử lý và trả lại kết quả cũ, không cộng lần hai.'],pk:[['game','api','req','mine.break (cmd …02)',0],['api','game','err','mất phản hồi',1100],['game','api','req','gửi lại cmd …02',2000],['api','game','res','duplicate · kết quả cũ',2900]],kpi:{'Mạng':'chập chờn'}},
+ {n:'Lệch dữ liệu',tag:'Server',t:'stateVersion lệch: tải lại',d:['Người chơi mở game trên 2 máy. Máy cũ gửi lệnh với stateVersion quá cũ, server trả 409; game tải lại snapshot rồi chơi tiếp.'],pk:[['game','api','req','stateVersion 35',0],['api','game','err','409 STALE_STATE',1000],['game','api','req','GET /v1/player/state',1900],['api','game','res','stateVersion 41',2800]]},
+ {n:'Kết nối lại',tag:'Realtime',t:'WebSocket kết nối lại',d:['Mất WebSocket, game mở lại kèm resumeFrom (kênh và seq cuối). Cổng realtime gửi bù các tin bị lỡ, hoặc báo tải lại nếu lỡ quá nhiều.'],pk:[['game','rt','req','resumeFrom feed:9021',0],['rt','redis','req','tin sau 9021',900],['rt','game','push','12 tin bù',1800]],kpi:{'Mạng':'ổn'}},
+ {n:'Đo lường',tag:'Phân tích',t:'Dữ liệu cho đợt test toàn công ty',d:['Game gửi sự kiện hành vi theo lô; server gửi sự kiện nghiệp vụ (reward_paid, bank_rewarded). Từ đây dựng phễu: vào game → đào → hết thể lực → giao dịch → quay lại hôm sau.'],pk:[['game','ana','req','session_start · run_start…',0],['api','ana','req','bank_rewarded · reward_paid',800]],code:'session_start · run_start · block_break · stamina_empty · run_end\ncraft · forge · spin · gift_stone_open · reward_paid · bank_rewarded · event_join'}
+]}
+];
+
+const S=document.getElementById('scene'),NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const anchor=id=>{const n=N[id];return[n.x,n.y+(n.k==='c'?8:n.k==='crowd'?6:16)]};
+const key=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+const pts=(a,b)=>{const k=key(a,b);let v=VIA[k]?VIA[k].slice():[];if(v.length&&a>b)v.reverse();return[anchor(a),...v,anchor(b)]};
+const pathD=p=>'M'+p.map(q=>q.join(' ')).join('L');
+const allEdges=new Set();FLOWS.forEach(f=>f.steps.forEach(s=>(s.pk||[]).forEach(p=>allEdges.add(key(p[0],p[1])))));
+const gZ=el('g',{},S),gE=el('g',{},S),gN=el('g',{},S),gP=el('g',{},S),gF=el('g',{},S);
+const BW=1200,BH=766,N0={};for(const id in N)N0[id]=[N[id].x,N[id].y];const VIA0=JSON.parse(JSON.stringify(VIA));
+let E={},NG={},VW=BW,VH=BH;
+function build(){
+ const wr=document.querySelector('.wrap');let a=BW/BH;
+ if(innerWidth>780&&wr.clientHeight>200)a=Math.max(1.05,Math.min(2.4,wr.clientWidth/wr.clientHeight));
+ if(innerWidth<=780){VW=BW;VH=BH}else if(780*a>=1100){VH=780;VW=780*a}else{VW=1100;VH=1100/a}
+ const sx=VW/BW,sy=VH/BH;S.setAttribute('viewBox',`0 0 ${VW|0} ${VH|0}`);
+ for(const id in N){N[id].x=Math.round(N0[id][0]*sx);N[id].y=Math.round(N0[id][1]*sy)}
+ for(const k in VIA0)VIA[k]=VIA0[k].map(([x,y])=>[Math.round(x*sx),Math.round(y*sy)]);
+ gZ.innerHTML='';gE.innerHTML='';gN.innerHTML='';
+ZONES.forEach(([x0,y0,w0,h0,l])=>{const x=x0*sx,y=y0*sy,w=w0*sx,h=h0*sy;{const g=el('g',{class:'zone'},gZ);el('rect',{x,y,width:w,height:h,rx:16},g);el('text',{x:x+14,y:y+24},g).textContent=l}});
+E={};allEdges.forEach(k=>{const[a,b]=k.split('|');E[k]=el('path',{d:pathD(pts(a,b)),class:'e'},gE)});
+const icon=(nm,x,y,s)=>`<g transform="translate(${x-s/2} ${y-s/2}) scale(${s/24})" fill="none" stroke="#2a2420" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[nm]}</g>`;
+NG={};
+for(const id in N){const n=N[id],{x,y}=n;const g=el('g',{class:'node',tabindex:0,role:'button','aria-label':n.n,'data-id':id},gN);NG[id]=g;let h='',py;
+ if(n.k==='b'){const w=62,hh=31,d=32;const top=`${x},${y-hh} ${x+w},${y} ${x},${y+hh} ${x-w},${y}`;
+  h=`<polygon points="${x+12},${y-hh+d+8} ${x+w+12},${y+d+8} ${x+12},${y+hh+d+8} ${x-w+12},${y+d+8}" fill="rgba(42,36,32,.14)"/>
+  <polygon class="halo" points="${top}" transform="translate(0 -2)"/>
+  <g class="bob"><polygon points="${x-w},${y} ${x},${y+hh} ${x},${y+hh+d} ${x-w},${y+d}" fill="${n.c[1]}"/><polygon points="${x+w},${y} ${x},${y+hh} ${x},${y+hh+d} ${x+w},${y+d}" fill="${n.c[2]}"/><polygon points="${top}" fill="${n.c[0]}"/>
+  <path d="M${x-w} ${y}L${x} ${y-hh}L${x+w} ${y}L${x+w} ${y+d}L${x} ${y+hh+d}L${x-w} ${y+d}Z M${x-w} ${y}L${x} ${y+hh}L${x+w} ${y} M${x} ${y+hh}V${y+hh+d}" fill="none" stroke="#2a2420" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M${x-w+8} ${y+4}L${x} ${y+hh-1}" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>${icon(n.ic,x,y-1,28)}</g>`;py=y+hh+d+12}
+ else if(n.k==='c'){const rx=50,ry=17,t=y-14,b=y+26;
+  h=`<ellipse cx="${x+10}" cy="${b+10}" rx="${rx}" ry="${ry}" fill="rgba(42,36,32,.13)"/><ellipse class="halo" cx="${x}" cy="${t}" rx="${rx}" ry="${ry}"/>
+  <g class="bob"><path d="M${x-rx} ${t}V${b}A${rx} ${ry} 0 0 0 ${x+rx} ${b}V${t}Z" fill="${n.c[1]}"/><path d="M${x} ${t+ry}V${b+ry}A${rx} ${ry} 0 0 0 ${x+rx} ${b}V${t}A${rx} ${ry} 0 0 1 ${x} ${t+ry}Z" fill="${n.c[2]}" opacity=".85"/>
+  <path d="M${x-rx} ${y+6}A${rx} ${ry} 0 0 0 ${x+rx} ${y+6}" fill="none" stroke="#2a2420" stroke-width="1.6" opacity=".45"/>
+  <ellipse cx="${x}" cy="${t}" rx="${rx}" ry="${ry}" fill="${n.c[0]}" stroke="#2a2420" stroke-width="2.4"/><path d="M${x-rx} ${t}V${b}A${rx} ${ry} 0 0 0 ${x+rx} ${b}V${t}" fill="none" stroke="#2a2420" stroke-width="2.4"/>${icon(n.ic,x,t,22)}</g>`;py=b+ry+12}
+ else{const w=66,hh=33,d=10;const top=`${x},${y-hh} ${x+w},${y} ${x},${y+hh} ${x-w},${y}`;
+  const ppl=[[-30,-4,'#e8875f'],[-12,-14,'#3fa7d6'],[8,-6,'#f2c14e'],[26,4,'#d9487e'],[-10,8,'#9cbd8a'],[12,16,'#a198b9']];
+  h=`<polygon class="halo" points="${top}"/><g class="bob"><polygon points="${x-w},${y} ${x},${y+hh} ${x},${y+hh+d} ${x-w},${y+d}" fill="#d8ccb8"/><polygon points="${x+w},${y} ${x},${y+hh} ${x},${y+hh+d} ${x+w},${y+d}" fill="#c4b69f"/><polygon points="${top}" fill="#efe6d6" stroke="#2a2420" stroke-width="2.4" stroke-linejoin="round"/><path d="M${x-w} ${y}V${y+d}L${x} ${y+hh+d}L${x+w} ${y+d}V${y}M${x} ${y+hh}V${y+hh+d}" fill="none" stroke="#2a2420" stroke-width="2.4" stroke-linejoin="round"/>
+  ${ppl.map(([dx,dy,c])=>`<rect x="${x+dx-6}" y="${y+dy-14}" width="12" height="16" rx="5" fill="${c}" stroke="#2a2420" stroke-width="1.8"/><circle cx="${x+dx}" cy="${y+dy-19}" r="5" fill="#f6e3c8" stroke="#2a2420" stroke-width="1.8"/>`).join('')}</g>`;py=y+hh+d+12}
+ g.innerHTML=h;
+ const tw=n.n.length*9.3+26;const pg=el('g',{class:'pill'},g);el('rect',{x:x-tw/2,y:py,width:tw,height:26,rx:13},pg);el('text',{x,y:py+18,'text-anchor':'middle'},pg).textContent=n.n;
+ el('text',{x,y:py+42,'text-anchor':'middle',class:'sub'},g).textContent=n.s;
+}
+}
+build();
+document.getElementById('legend').innerHTML=Object.values(T).map(([l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('');
+
+let fi=0,si=0,playing=true,t0=0,pausedAt=0,run=[],fxs=[],total=0,hitDone=new Set(),seqEls=[],seqItems=[];
+const SPEEDS=[['Chậm',2.6],['Vừa',1.9],['Nhanh',1.3]];let spi=0;try{const v=+localStorage.getItem('mt-flow-speed');if(v>=0&&v<3)spi=v}catch(e){}let SP=SPEEDS[spi][1];
+let seen=new Set();try{seen=new Set(JSON.parse(localStorage.getItem('mt-flow-seen')||'[]'))}catch(e){}
+const save=()=>{try{localStorage.setItem('mt-flow-seen',JSON.stringify([...seen]))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hl=s=>esc(s).replace(/(&quot;[^&]*?&quot;)(\s*:)/g,'<span class="k">$1</span>$2').replace(/:\s*(&quot;[^&]*?&quot;)/g,': <span class="s">$1</span>').replace(/\b(\d[\d.]*)\b/g,'<span class="n">$1</span>');
+const totalSteps=FLOWS.reduce((a,f)=>a+f.steps.length,0);
+let openG=new Set();
+function renderSide(){
+ openG.add(FLOWS[fi].g);
+ $('groups').innerHTML=GROUPS.map((gn,gi)=>{const fs=FLOWS.map((f,i)=>[f,i]).filter(([f])=>f.g===gi);
+  return`<details class="grp" data-g="${gi}" ${openG.has(gi)?'open':''}><summary><b>${esc(gn)}</b><span>${fs.length} luồng</span></summary><ul>${fs.map(([f,i])=>{const c=f.steps.filter((_,j)=>seen.has(f.id+':'+j)).length;return`<li><button data-f="${i}" class="${c===f.steps.length?'full':''}" aria-current="${i===fi}">${esc(f.n)}<small>${c}/${f.steps.length}</small></button></li>`}).join('')}</ul></details>`}).join('');
+ $('pcount').textContent=seen.size+' / '+totalSteps+' bước';$('pbar').style.width=(100*seen.size/totalSteps)+'%';
+}
+function kpis(){const f=FLOWS[fi];const cur={},chg=new Set();f.kpi.forEach(([l,v])=>cur[l]=v);
+ f.steps.slice(0,si+1).forEach((s,j)=>{if(s.kpi)for(const l in s.kpi){cur[l]=s.kpi[l];if(j===si)chg.add(l)}});
+ $('kpis').innerHTML=f.kpi.map(([l])=>`<div class="kpi${chg.has(l)?' ch':''}"><span>${esc(l)}</span><b>${esc(cur[l])}</b></div>`).join('')}
+function render(){
+ const f=FLOWS[fi],s=f.steps[si];seen.add(f.id+':'+si);save();renderSide();
+ $('crumb').textContent=`${GROUPS[f.g]} · luồng ${fi+1}/${FLOWS.length}`;
+ $('ftitle').textContent=f.n;$('fsum').textContent=f.d;$('fsum').title=f.d;kpis();
+ $('track').innerHTML=f.steps.map((x,j)=>`<button data-s="${j}" class="${j<si?'done':''}" aria-current="${j===si}"><b>${j+1}</b><span>${esc(x.n)}</span></button>`).join('');
+ $('bstep').textContent=`Bước ${si+1} / ${f.steps.length}`;$('btag').textContent=s.tag;$('stitle').textContent=s.t;
+ $('sbody').innerHTML=s.d.map(p=>`<p>${esc(p)}</p>`).join('');
+ seqItems=[...(s.pk||[]).map((p,i)=>({k:'p',i,st:p[4],c:T[p[2]][1],h:`<b>${esc(N[p[0]].n)} → ${esc(N[p[1]].n)}</b><br>${esc(p[3])}`})),...(s.fx||[]).map((x,i)=>({k:'f',i,st:x[2],c:'#c4561f',h:`<b>${esc(N[x[0]].n)} xử lý</b><br>${esc(x[1])}`}))].sort((a,b)=>a.st-b.st);
+ $('seq').innerHTML=seqItems.map(q=>`<li style="--c:${q.c}"><div>${q.h}</div></li>`).join('');seqEls=[...$('seq').children];
+ $('seqh').hidden=!seqItems.length;
+ $('scode').innerHTML=s.code?`<em>Dữ liệu</em><pre>${hl(s.code)}</pre>`:'';$('scode').hidden=!s.code;
+ $('snote').hidden=!s.note;$('snote').innerHTML=s.note?`<b>${esc(s.note[0])}</b>${esc(s.note[1])}`:'';
+ const nx=f.steps[si+1]||(FLOWS[fi+1]&&{t:FLOWS[fi+1].n,luong:1});
+ $('snext').hidden=!nx;$('snext').innerHTML=nx?`<b>${nx.luong?'Luồng tiếp theo':'Bước tiếp theo'}</b>${esc(nx.t)}`:'';
+ $('prev').disabled=fi===0&&si===0;$('nextb').textContent=si<f.steps.length-1?'Tiếp: '+f.steps[si+1].n+' →':(fi<FLOWS.length-1?'Luồng: '+FLOWS[fi+1].n+' →':'Đã hết');
+ $('nextb').disabled=fi===FLOWS.length-1&&si===f.steps.length-1;
+ paintScene();
+ const RP=document.querySelector('.right');RP.classList.remove('fade');void RP.offsetWidth;RP.classList.add('fade');
+ start(900);
+}
+function paintScene(){const f=FLOWS[fi],s=f.steps[si];
+ const ids=[...new Set((s.pk||[]).flatMap(p=>[p[0],p[1]]).concat((s.fx||[]).map(x=>x[0])))];
+ const flowE=new Set(f.steps.flatMap(x=>(x.pk||[]).map(p=>key(p[0],p[1])))),liveE=new Set((s.pk||[]).map(p=>key(p[0],p[1])));
+ for(const k in E)E[k].setAttribute('class','e'+(liveE.has(k)?' live':flowE.has(k)?' flow':''));
+ for(const id in NG){const on=s.all||ids.includes(id);NG[id].classList.toggle('dim',!on);NG[id].classList.toggle('on',!s.all&&on)}}
+function relayout(){build();paintScene();gP.innerHTML='';gF.innerHTML='';
+ run.forEach(r=>{r.p=pts(r.a,r.b);r.seg=[];r.L=0;for(let i=1;i<r.p.length;i++){const l=Math.hypot(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]);r.seg.push(l);r.L+=l}r.g=null});
+ fxs.forEach(x=>x.g=null);if(!playing)drawFrozen()}
+function drawFrozen(){gP.innerHTML='';gF.innerHTML='';run.forEach(r=>r.g=null);fxs.forEach(x=>x.g=null);
+ const rs=run.map(r=>r.st),fs=fxs.map(x=>x.st),T=1e7;run.forEach(r=>r.st=T-r.du*.5);fxs.forEach(x=>x.st=T-x.du*.3);draw(T);
+ run.forEach((r,k)=>r.st=rs[k]);fxs.forEach((x,k)=>x.st=fs[k])}
+function start(lead=0){gP.innerHTML='';gF.innerHTML='';hitDone=new Set();const s=FLOWS[fi].steps[si];
+ run=(s.pk||[]).map(([a,b,ty,lb,dl])=>{const p=pts(a,b);let L=0;const seg=[];for(let i=1;i<p.length;i++){const l=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);seg.push(l);L+=l}
+  return{a,b,p,seg,L,ty,lb,st:lead+dl*SP,du:SP*Math.max(800,Math.min(1700,L/.3)),g:null}});
+ fxs=(s.fx||[]).map(([id,tx,dl])=>({id,tx,st:lead+dl*SP,du:1700*SP,g:null}));
+ total=Math.max(0,...run.map(r=>r.st+r.du),...fxs.map(x=>x.st+x.du))+1500*SP;t0=performance.now();pausedAt=0;
+ if(!playing)drawFrozen();
+}
+const ease=t=>t<.5?2*t*t:1-((-2*t+2)**2)/2;
+function at(r,u){let d=ease(u)*r.L;for(let i=0;i<r.seg.length;i++){if(d<=r.seg[i]){const k=d/r.seg[i],A=r.p[i],B=r.p[i+1];return[A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k]}d-=r.seg[i]}return r.p[r.p.length-1]}
+function draw(t){
+ run.forEach((r,i)=>{const u=(t-r.st)/r.du;
+  if(u<0||u>1){if(r.g){r.g.remove();r.g=null}if(u>1&&!hitDone.has(i)){hitDone.add(i);const g=NG[r.b];g.classList.remove('hit');void g.getBBox();g.classList.add('hit')}return}
+  if(!r.g){r.g=el('g',{class:'pk'},gP);const c=T[r.ty][1];el('circle',{r:8,fill:c,stroke:'#2a2420','stroke-width':2.2},r.g);
+   if(r.lb){const w=r.lb.length*8.6+20;const lg=el('g',{class:'lab'},r.g);el('rect',{x:-w/2,y:-40,width:w,height:26,rx:8,fill:'#fffdf8',stroke:c,'stroke-width':2},lg);el('text',{x:0,y:-22,'text-anchor':'middle'},lg).textContent=r.lb}}
+  const[x,y]=at(r,u);r.g.setAttribute('transform',`translate(${x} ${y})`);const lg=r.g.querySelector('.lab');if(lg)lg.style.opacity=u<.06?u/.06:u>.94?(1-u)/.06:1});
+ fxs.forEach(f=>{const u=(t-f.st)/f.du;if(u<0||u>1){if(f.g){f.g.remove();f.g=null}return}
+  if(!f.g){const n=N[f.id];f.g=el('text',{class:'fx','text-anchor':'middle',x:n.x,y:n.y-46},gF);f.g.textContent=f.tx}
+  f.g.setAttribute('transform',`translate(0 ${-16*u})`);f.g.style.opacity=u<.1?u/.1:u>.82?(1-u)/.18:1});
+ seqItems.forEach((q,j)=>{const r=q.k==='p'?run[q.i]:fxs[q.i];const e=seqEls[j];if(!e||!r)return;const u=(t-r.st)/r.du;e.classList.toggle('now',u>=0&&u<=1);e.classList.toggle('done',u>1)});
+}
+function loop(now){if(playing){let t=now-t0;if(t>total){start();t=0}draw(t)}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+function setPlay(p){if(p===playing)return;if(!p){pausedAt=performance.now()-t0;playing=false;drawFrozen()}else{t0=performance.now()-pausedAt;playing=true}pbtn()}
+function pbtn(){$('pause').innerHTML=playing?'<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>Tạm dừng':'<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Chạy tiếp'}
+function sethash(){try{history.replaceState(null,'','#'+FLOWS[fi].id)}catch(e){}}
+function go(df){const f=FLOWS[fi];let s=si+df,nf=fi;if(s<0){if(fi>0){nf=fi-1;s=FLOWS[nf].steps.length-1}else s=0}else if(s>=f.steps.length){if(fi<FLOWS.length-1){nf=fi+1;s=0}else s=f.steps.length-1}
+ const ch=nf!==fi;fi=nf;si=s;if(ch)sethash();render()}
+$('groups').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;fi=+b.dataset.f;si=0;sethash();render()});
+$('groups').addEventListener('toggle',e=>{const d=e.target;if(!d.dataset)return;const g=+d.dataset.g;d.open?openG.add(g):openG.delete(g)},true);
+$('track').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;si=+b.dataset.s;render()});
+$('prev').onclick=()=>go(-1);$('nextb').onclick=()=>go(1);
+$('replay').onclick=()=>{start();if(!playing){playing=true;t0=performance.now();pbtn()}};
+$('pause').onclick=()=>setPlay(!playing);
+const spb=()=>{$('speed').textContent='Tốc độ: '+SPEEDS[spi][0]};spb();
+$('speed').onclick=()=>{spi=(spi+1)%3;SP=SPEEDS[spi][1];try{localStorage.setItem('mt-flow-speed',spi)}catch(e){}spb();start()};
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='ArrowRight'){go(1);e.preventDefault()}else if(e.key==='ArrowLeft'){go(-1);e.preventDefault()}else if(e.key==='r'||e.key==='R'){$('replay').click()}else if(e.key===' '&&!e.target.closest('button,summary')){setPlay(!playing);e.preventDefault()}});
+const tip=$('tip'),stage=document.querySelector('.stage');
+function showTip(id,g){const n=N[id];tip.innerHTML=`<b>${esc(n.n)}</b>${esc(n.r)}<small>Giữ: ${esc(n.h)}</small>`;tip.hidden=false;
+ const r=g.getBoundingClientRect(),sr=stage.getBoundingClientRect();let x=r.right-sr.left+8,y=r.top-sr.top;if(x+300>sr.width)x=r.left-sr.left-306;tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px'}
+const nodeOf=e=>e.target.closest&&e.target.closest('.node');
+['pointerover','focusin','click'].forEach(ev=>gN.addEventListener(ev,e=>{const g=nodeOf(e);if(g)showTip(g.dataset.id,g)}));
+['pointerout','focusout'].forEach(ev=>gN.addEventListener(ev,e=>{const g=nodeOf(e);if(g&&!(e.relatedTarget&&g.contains(e.relatedTarget)))tip.hidden=true}));
+let rsz,lastSz='';new ResizeObserver(()=>{clearTimeout(rsz);rsz=setTimeout(()=>{const w=document.querySelector('.wrap'),sz=w.clientWidth+'x'+w.clientHeight;if(sz===lastSz)return;lastSz=sz;relayout()},120)}).observe(document.querySelector('.wrap'));
+const hi=FLOWS.findIndex(f=>f.id===location.hash.slice(1));if(hi>=0)fi=hi;
+addEventListener('hashchange',()=>{const i=FLOWS.findIndex(f=>f.id===location.hash.slice(1));if(i>=0&&i!==fi){fi=i;si=0;render()}});
+const setTh=()=>document.documentElement.style.setProperty('--th',document.querySelector('.top').offsetHeight+'px');setTh();addEventListener('resize',setTh);
+pbtn();render();
+}
+</script>
+</body>
+</html>
